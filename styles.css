@@ -1,0 +1,193 @@
+/**
+ * Styles for local_oercourses.
+ *
+ * Moodle 5.x ships Bootstrap 5.3, which provides every class used by the plugin. Moodle 4.5 ships Bootstrap 4.6
+ * and lacks a few of them; the rules below add those, scoped to the plugin's own pages and widgets. The 4.5
+ * colour variables (--success and so on) are only used as a fallback when the Bootstrap 5 ones are missing.
+ *
+ * @package    local_oercourses
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .text-body-secondary {
+    color: var(--bs-secondary-color, #6a737b);
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .visually-hidden {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .gap-1 {
+    gap: 0.25rem;
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .gap-2,
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-actions {
+    gap: 0.5rem;
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .gap-3 {
+    gap: 1rem;
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .badge.text-bg-success {
+    color: #fff;
+    background-color: var(--bs-success, var(--success, #357a32));
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .badge.text-bg-warning {
+    color: #1d2125;
+    background-color: var(--bs-warning, var(--warning, #f0ad4e));
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .badge.text-bg-danger {
+    color: #fff;
+    background-color: var(--bs-danger, var(--danger, #ca3120));
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .badge.text-bg-secondary {
+    color: #1d2125;
+    background-color: var(--bs-secondary-bg, var(--secondary, #ced4da));
+}
+
+.local-oercourses-summary-card {
+    min-width: 11rem;
+}
+
+.local-oercourses-actions .singlebutton {
+    margin: 0;
+}
+
+/* Moodle 4.5 (Bootstrap 4.6) lacks the switch, bold and label helpers used by the registry panels. */
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .fw-bold {
+    font-weight: 700;
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-label {
+    display: inline-block;
+    margin-bottom: 0.5rem;
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-switch {
+    position: relative;
+    padding-left: 2.75em;
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-switch .form-check-input {
+    position: absolute;
+    left: 0;
+    top: 0.2em;
+    width: 2em;
+    height: 1em;
+    margin: 0;
+    appearance: none;
+    cursor: pointer;
+    background-color: var(--bs-body-bg, #fff);
+    background-image: radial-gradient(circle, var(--bs-border-color, #8f959e) 0.35em, transparent 0.4em);
+    background-position: left center;
+    background-repeat: no-repeat;
+    background-size: 1em 1em;
+    border: 1px solid var(--bs-border-color, #8f959e);
+    border-radius: 2em;
+    transition: background-position 0.15s ease-in-out;
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-switch .form-check-input:checked {
+    background-color: var(--bs-primary, var(--primary, #0f6cbf));
+    background-image: radial-gradient(circle, #fff 0.35em, transparent 0.4em);
+    background-position: right center;
+    border-color: var(--bs-primary, var(--primary, #0f6cbf));
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-switch .form-check-input:disabled {
+    cursor: default;
+    opacity: 0.5;
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-switch .form-check-input:focus-visible {
+    outline: 0;
+    box-shadow: 0 0 0 0.25rem rgba(15, 108, 191, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .local-oercourses-panels .form-switch .form-check-input {
+        transition: none;
+    }
+}
+
+/* Moodle 4.5 (Bootstrap 4.6) fallbacks for the course builder: select boxes, labels and badge colours. */
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) select.form-select {
+    display: block;
+    width: 100%;
+    height: calc(1.5em + 0.75rem + 2px);
+    padding: 0.375rem 2.25rem 0.375rem 0.75rem;
+    line-height: 1.5;
+    color: var(--bs-body-color, #1d2125);
+    background-color: var(--bs-body-bg, #fff);
+    border: 1px solid var(--bs-border-color, #8f959e);
+    border-radius: 0.5rem;
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-builder .form-label {
+    display: block;
+    margin-bottom: 0.25rem;
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .badge.text-bg-primary {
+    color: #fff;
+    background-color: var(--bs-primary, var(--primary, #0f6cbf));
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .badge.text-bg-info {
+    color: #fff;
+    background-color: var(--bs-info, var(--info, #008196));
+}
+
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .badge.text-bg-light {
+    color: #1d2125;
+    background-color: var(--bs-light, var(--light, #f8f9fa));
+}
+
+/* Code cells of generated Books. */
+.local-oercourses-cell {
+    margin: 1rem 0;
+}
+
+.local-oercourses-cell pre {
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    overflow-x: auto;
+    background-color: var(--bs-tertiary-bg, #f8f9fa);
+    border: 1px solid var(--bs-border-color, #dee2e6);
+    border-radius: 0.375rem;
+}
+
+.local-oercourses-cell .local-oercourses-stderr {
+    color: var(--bs-danger-text-emphasis, #842029);
+}
+
+.local-oercourses-cell .local-oercourses-editor {
+    min-height: 6rem;
+    margin-bottom: 0.5rem;
+}
+
+.local-oercourses-cell .local-oercourses-output img,
+.local-oercourses-cell .local-oercourses-liveoutput img {
+    max-width: 100%;
+    height: auto;
+}
+
+.local-oercourses-math {
+    margin: 1rem 0;
+    overflow-x: auto;
+}

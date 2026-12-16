@@ -1,0 +1,87 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+/**
+ * Restore of the upstream mapping of generated course modules.
+ *
+ * @package    local_oercourses
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+
+/**
+ * Restores the upstream mapping of a module.
+ *
+ * The source is looked up by repository and branch. When the target site has no such source in its registry the
+ * mapping is skipped: the module itself is restored normally and only loses upstream update notices.
+ *
+ * @package    local_oercourses
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class restore_local_oercourses_plugin extends restore_local_plugin {
+    /**
+     * Returns the paths handled at module level.
+     *
+     * @return restore_path_element[]
+     */
+    protected function define_module_plugin_structure() {
+        return [new restore_path_element('local_oercourses_sync', $this->get_pathfor('/sync'))];
+    }
+
+    /**
+     * Restores one mapping.
+     *
+     * @param array $data Backed up data
+     */
+    public function process_local_oercourses_sync($data) {
+        global $DB;
+
+        $data = (object)$data;
+        $parsed = \local_oercourses\source\registry::parse_repo_url((string)$data->repourl);
+        if ($parsed === null) {
+            return;
+        }
+        $sourceid = $DB->get_field(
+            'local_oercourses_sources',
+            'id',
+            ['repoowner' => $parsed['owner'], 'reponame' => $parsed['repo'], 'branch' => $data->branch]
+        );
+        $cmid = (int)$this->task->get_moduleid();
+        if (!$sourceid || !$cmid || $DB->record_exists('local_oercourses_sync', ['cmid' => $cmid])) {
+            return;
+        }
+
+        $DB->insert_record('local_oercourses_sync', (object)[
+            'courseid' => (int)$this->task->get_courseid(),
+            'cmid' => $cmid,
+            'sourceid' => (int)$sourceid,
+            'filepath' => $data->filepath,
+            'commitsha' => $data->commitsha,
+            // Backups made before 0.2.0 lack these; the upstream watcher then treats the module as changed.
+            'blobsha' => $data->blobsha ?? null,
+            'itemtype' => $data->itemtype ?? 'book',
+            'contenthash' => $data->contenthash ?? null,
+            // Upstream state is checked again for the restored course.
+            'status' => 'current',
+            'custommodified' => (int)$data->custommodified,
+            'timecreated' => (int)$data->timecreated,
+            'timemodified' => (int)$data->timemodified,
+        ]);
+    }
+}

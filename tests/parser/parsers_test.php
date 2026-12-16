@@ -1,0 +1,167 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+namespace local_oercourses\parser;
+
+use PHPUnit\Framework\Attributes\CoversClass;
+
+/**
+ * Tests for the notebook and Markdown parsers and their helpers.
+ *
+ * @package    local_oercourses
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \local_oercourses\parser\notebook_parser
+ * @covers     \local_oercourses\parser\markdown_parser
+ * @covers     \local_oercourses\parser\markdown_renderer
+ * @covers     \local_oercourses\parser\splitter
+ * @covers     \local_oercourses\parser\code_analyzer
+ * @covers     \local_oercourses\parser\accessibility_fixer
+ */
+#[CoversClass(notebook_parser::class)]
+#[CoversClass(markdown_parser::class)]
+#[CoversClass(markdown_renderer::class)]
+#[CoversClass(splitter::class)]
+#[CoversClass(code_analyzer::class)]
+#[CoversClass(accessibility_fixer::class)]
+final class parsers_test extends \advanced_testcase {
+    /**
+     * A notebook becomes chapters at its second-level headings, with code, outputs and images.
+     */
+    public function test_notebook(): void {
+        $json = file_get_contents(__DIR__ . '/../fixtures/regression.ipynb');
+        $document = notebook_parser::parse($json, 'labs/02_regression.ipynb');
+
+        $this->assertSame('ipynb', $document->kind);
+        $this->assertSame('Lineare Regression', $document->title);
+        $this->assertSame(['Lineare Regression', 'Daten laden', 'Auswertung'], array_column($document->chapters, 'title'));
+        $this->assertCount(2, $document->code);
+
+        $data = $document->chapters[1]['html'];
+        $this->assertStringContainsString('src="data:image/png;base64,', $data);
+        $this->assertStringContainsString('local-oercourses-cell local-oercourses-lang-python', $data);
+        $this->assertStringContainsString('<pre class="local-oercourses-stdout">0.5', $data);
+
+        $last = $document->chapters[2]['html'];
+        $this->assertStringContainsString("\u{2705}", $last);
+        $this->assertStringContainsString('ValueError', $last);
+        $this->assertStringNotContainsString("\x1b[", $last);
+    }
+
+    /**
+     * Files that are not notebooks are refused.
+     */
+    public function test_notebook_invalid(): void {
+        $this->expectException(\moodle_exception::class);
+        notebook_parser::parse('{"no": "cells"}', 'broken.ipynb');
+    }
+
+    /**
+     * Markdown keeps maths, splits at headings and keeps only the preferred framework's code.
+     */
+    public function test_markdown(): void {
+        $markdown = file_get_contents(__DIR__ . '/../fixtures/statistik.md');
+        $document = markdown_parser::parse($markdown, 'statistik.md', 'pytorch');
+
+        $this->assertSame('Grundlagen der Statistik', $document->title);
+        $this->assertSame(
+            ['Grundlagen der Statistik', 'Mittelwert', 'Gewichteter Mittelwert', 'Varianz'],
+            array_column($document->chapters, 'title')
+        );
+        $this->assertSame([false, false, true, false], array_column($document->chapters, 'subchapter'));
+
+        $intro = $document->chapters[0]['html'];
+        $this->assertStringContainsString('\(\bar{x} = \frac{1}{n}\sum_i x_i\)', $intro);
+        $this->assertStringContainsString('$5 and $10', $intro);
+        $this->assertStringContainsString(
+            '<div class="local-oercourses-math">$$\mu = \frac{1}{n} \sum_{i=1}^{n} x_i$$</div>',
+            $document->chapters[1]['html']
+        );
+
+        // The file uses framework tabs, so untagged code belongs to the first framework (MXNet) and is left out
+        // with the MXNet tab; only the PyTorch tab stays.
+        $this->assertCount(1, $document->code);
+        $this->assertStringContainsString('torch.ones', $document->code[0]);
+        $mxnet = markdown_parser::parse($markdown, 'statistik.md', 'mxnet');
+        $this->assertCount(2, $mxnet->code);
+        $this->assertStringNotContainsString('#@tab', $document->chapters[3]['html']);
+        $this->assertStringNotContainsString('mxnet', $document->chapters[3]['html']);
+    }
+
+    /**
+     * Book-style roles become plain text.
+     */
+    public function test_strip_roles(): void {
+        $text = "Intro :cite:\x60Gauss.1809,Legendre.1805\x60 see :numref:\x60fig_x\x60.\n:label:\x60sec_x\x60\nNext";
+        $this->assertSame("Intro [Gauss.1809, Legendre.1805] see fig_x.\nNext", markdown_renderer::strip_roles($text));
+    }
+
+    /**
+     * Frameworks, GPU use, browser support and difficulty.
+     */
+    public function test_code_analyzer(): void {
+        $simple = code_analyzer::analyse(["import numpy as np\nimport matplotlib.pyplot as plt\n%matplotlib inline\nprint(1)"]);
+        $this->assertSame(['Matplotlib', 'NumPy'], $simple['frameworks']);
+        $this->assertTrue($simple['browser']);
+        $this->assertFalse($simple['gpu']);
+        $this->assertSame(code_analyzer::BEGINNER, $simple['difficulty']);
+
+        $heavy = code_analyzer::analyse(["import torch\nfrom transformers import AutoModel\nmodel.to('cuda')\n!pip install x"]);
+        $this->assertSame(['PyTorch', 'Transformers'], $heavy['frameworks']);
+        $this->assertTrue($heavy['gpu']);
+        $this->assertFalse($heavy['browser']);
+        $this->assertGreaterThanOrEqual(code_analyzer::INTERMEDIATE, $heavy['difficulty']);
+
+        $modules = code_analyzer::modules("import os, jax.numpy as jnp\nfrom sklearn.svm import SVC");
+        $this->assertSame(['jax', 'os', 'sklearn'], $modules);
+        $this->assertFalse(code_analyzer::analyse([])['browser']);
+    }
+
+    /**
+     * Headings are renumbered without gaps and images get a text alternative.
+     */
+    public function test_accessibility_fixer(): void {
+        $html = '<h1>A</h1><h4>B</h4><h6>C</h6>';
+        $this->assertSame('<h3>A</h3><h4>B</h4><h5>C</h5>', accessibility_fixer::normalise_headings($html));
+
+        $this->resetAfterTest();
+        $fixed = accessibility_fixer::fill_alt('<img src="img/attention-heads.png"><img src="a.png" alt="">' .
+            '<figure><img src="x.png"><figcaption>Lernkurve</figcaption></figure><img src="b.png" title="Titel">');
+        $this->assertStringContainsString('<img alt="Attention heads" src="img/attention-heads.png">', $fixed);
+        $this->assertStringContainsString('<img src="a.png" alt="">', $fixed);
+        $this->assertStringContainsString('<img alt="Lernkurve" src="x.png">', $fixed);
+        $this->assertStringContainsString('<img alt="Titel" src="b.png" title="Titel">', $fixed);
+    }
+
+    /**
+     * Titles from file names.
+     */
+    public function test_title_from_filename(): void {
+        $this->assertSame('Linear regression', notebook_parser::title_from_filename('03_linear-regression.ipynb'));
+        $this->assertSame('Intro to ML', notebook_parser::title_from_filename('1-Introduction/1-intro-to-ML/README.md'));
+    }
+
+    /**
+     * Repository paths cannot escape the repository.
+     */
+    public function test_clean_path(): void {
+        $this->assertSame('a/c.png', \local_oercourses\source\github_client::clean_path('a/b/../c.png'));
+        $this->assertSame('a/b.png', \local_oercourses\source\github_client::clean_path('./a//b.png'));
+        $this->assertNull(\local_oercourses\source\github_client::clean_path('../etc/passwd'));
+        $this->assertNull(\local_oercourses\source\github_client::clean_path(''));
+    }
+}

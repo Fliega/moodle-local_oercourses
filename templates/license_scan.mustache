@@ -1,0 +1,77 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_oercourses/license_scan
+
+    Result of a repository scan before it is added to the registry.
+
+    Author: Fliega (https://github.com/Fliega)
+
+    Context variables required for this template:
+    * repository - owner/name
+    * repourl - Repository URL
+    * description - Repository description, may be empty
+    * branch - Default branch
+    * archived - Whether the repository is archived
+    * spdx - Detected licence, may be empty
+    * origin - Where the licence was found
+    * statuslabel, colour, reason - Decision
+    * known - Whether the licence is recognised
+    * permissions - List of label, value and good
+    * usable, review, blocked - Outcome flags
+
+    Example context (json):
+    {
+        "repository": "stanford-crfm/fm-course", "repourl": "https://github.com/stanford-crfm/fm-course",
+        "description": "Course notes", "branch": "main", "archived": false, "spdx": "Apache-2.0",
+        "origin": "Detected by GitHub", "statuslabel": "Approved", "colour": "success",
+        "reason": "Attribution required.", "known": true,
+        "permissions": [{"label": "Derivative works", "value": "Allowed", "good": true},
+                        {"label": "Commercial use", "value": "Allowed", "good": true}],
+        "usable": true, "review": false, "blocked": false
+    }
+}}
+<section class="card mb-4 local-oercourses-scan border-{{colour}}" aria-labelledby="local-oercourses-scanresult-heading">
+    <div class="card-body">
+        <h3 id="local-oercourses-scanresult-heading" class="h5 card-title">{{#str}} scanresult, local_oercourses {{/str}}</h3>
+        <p class="mb-1"><a href="{{repourl}}" target="_blank" rel="noopener noreferrer">{{repository}}</a>
+            <span class="text-body-secondary">&middot; {{#str}} branch, local_oercourses {{/str}} <code>{{branch}}</code></span></p>
+        {{#description}}<p class="small text-body-secondary">{{description}}</p>{{/description}}
+        {{#archived}}<div class="alert alert-warning py-2" role="alert">{{#str}} repositoryarchived, local_oercourses {{/str}}</div>{{/archived}}
+        <dl class="row mb-2">
+            <dt class="col-sm-4">{{#str}} license, local_oercourses {{/str}}</dt>
+            <dd class="col-sm-8">{{#spdx}}<code>{{spdx}}</code>{{/spdx}}{{^spdx}}{{#str}} licensenone, local_oercourses {{/str}}{{/spdx}}
+                {{#origin}}<span class="small text-body-secondary">({{origin}})</span>{{/origin}}</dd>
+            <dt class="col-sm-4">{{#str}} licensestatus, local_oercourses {{/str}}</dt>
+            <dd class="col-sm-8"><span class="badge text-bg-{{colour}} local-oercourses-status">{{statuslabel}}</span>
+                <span class="small">{{reason}}</span></dd>
+        </dl>
+        {{#known}}
+            <h4 class="h6">{{#str}} permissions, local_oercourses {{/str}}</h4>
+            <ul class="list-unstyled mb-2">
+                {{#permissions}}
+                    <li class="mb-1">{{#good}}{{#pix}} i/valid, core {{/pix}}{{/good}}{{^good}}{{#pix}} i/invalid, core {{/pix}}{{/good}}
+                        {{label}}: <strong>{{value}}</strong></li>
+                {{/permissions}}
+            </ul>
+        {{/known}}
+        {{^known}}<p class="small">{{#str}} permissionunknown, local_oercourses {{/str}}</p>{{/known}}
+        {{#review}}<p class="mb-0 text-body-secondary fw-bold">{{#str}} scanreview, local_oercourses {{/str}}</p>{{/review}}
+        {{#usable}}<p class="mb-0 text-success fw-bold">{{#str}} scanusable, local_oercourses {{/str}}</p>{{/usable}}
+        {{#blocked}}<p class="mb-0 text-danger fw-bold">{{#str}} scanblocked, local_oercourses {{/str}}</p>{{/blocked}}
+    </div>
+</section>

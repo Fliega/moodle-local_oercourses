@@ -1,0 +1,69 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_oercourses/registry_summary
+
+    Summary of the source registry: number of sources per licence status.
+
+    Author: Fliega (https://github.com/Fliega)
+
+    Context variables required for this template:
+    * total - Number of sources
+    * enabledcount - Number of enabled sources
+    * cards - List of status, label, count and colour
+    * hasreview - Whether sources wait for review
+    * pluginenabled - Whether the plugin is enabled
+    * settingsurl - Link to the plugin settings
+
+    Example context (json):
+    {
+        "total": 12,
+        "enabledcount": 11,
+        "cards": [
+            {"status": "approved", "label": "Approved", "count": 10, "colour": "success"},
+            {"status": "review", "label": "Needs review", "count": 1, "colour": "warning"},
+            {"status": "blocked", "label": "Blocked", "count": 1, "colour": "danger"},
+            {"status": "pending", "label": "Not checked yet", "count": 0, "colour": "secondary"}
+        ],
+        "hasreview": true,
+        "pluginenabled": true,
+        "settingsurl": "https://example.com/admin/settings.php?section=local_oercourses_settings"
+    }
+}}
+<section class="local-oercourses-summary mb-4" aria-labelledby="local-oercourses-summary-heading">
+    <h3 id="local-oercourses-summary-heading" class="visually-hidden">{{#str}} registrysummary, local_oercourses {{/str}}</h3>
+    {{^pluginenabled}}
+        <div class="alert alert-warning" role="alert">
+            {{#str}} plugindisablednotice, local_oercourses {{/str}}
+            <a href="{{settingsurl}}" class="alert-link">{{#str}} settings {{/str}}</a>
+        </div>
+    {{/pluginenabled}}
+    <p class="mb-2">{{#str}} registrytotals, local_oercourses, { "total": {{total}}, "enabled": {{enabledcount}} } {{/str}}</p>
+    <ul class="list-unstyled d-flex flex-wrap gap-2 mb-0">
+        {{#cards}}
+            <li class="local-oercourses-summary-card card border-{{colour}}">
+                <div class="card-body py-2 px-3">
+                    <span class="badge text-bg-{{colour}} me-2">{{count}}</span>
+                    <span>{{label}}</span>
+                </div>
+            </li>
+        {{/cards}}
+    </ul>
+    {{#hasreview}}
+        <p class="mt-2 mb-0 small text-body-secondary">{{#str}} reviewhint, local_oercourses {{/str}}</p>
+    {{/hasreview}}
+</section>

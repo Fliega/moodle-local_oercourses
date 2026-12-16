@@ -1,0 +1,150 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+declare(strict_types=1);
+
+namespace local_oercourses\parser;
+
+/**
+ * Converts Markdown to HTML while keeping LaTeX intact for Moodle's MathJax filter.
+ *
+ * Markdown treats "_" and "*" inside formulas as emphasis, so formulas are swapped for tokens before conversion and
+ * put back afterwards. Inline "$...$" becomes "\(...\)" because the MathJax filter does not use single dollars by
+ * default; display math keeps "$$...$$".
+ *
+ * @package    local_oercourses
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class markdown_renderer {
+    /** @var string Token marker; letters only so Markdown leaves it alone. */
+    private const TOKEN = 'OERCMATHTOKEN';
+
+    /**
+     * Converts Markdown to HTML.
+     *
+     * @param string $markdown Markdown source
+     * @return string HTML (not cleaned; callers clean it before storing)
+     */
+    public static function to_html(string $markdown): string {
+        if (trim($markdown) === '') {
+            return '';
+        }
+        [$protected, $formulas] = self::protect_math(self::strip_roles($markdown));
+        self::load_library();
+
+        $parser = new \Michelf\MarkdownExtra();
+        // Same markup as core's markdown_to_html() in 5.x, which the code highlighter filter recognises.
+        $parser->code_class_prefix = 'language-';
+        $parser->code_attr_on_pre = true;
+        $parser->hashtag_protection = true;
+        $html = $parser->transform($protected);
+
+        return self::restore_math($html, $formulas);
+    }
+
+    /**
+     * Turns Sphinx and MyST roles used by book projects into plain text.
+     *
+     * ":label:`x`" lines are dropped, ":cite:`a,b`" becomes "[a, b]" and other roles keep their text.
+     *
+     * @param string $markdown Markdown
+     * @return string
+     */
+    public static function strip_roles(string $markdown): string {
+        $labels = '/^[ \t]*:(label|width|begin_tab|end_tab)(:\x60[^\x60]*\x60)?[ \t]*(?:\r\n|\n|\r)?/m';
+        $markdown = preg_replace($labels, '', $markdown);
+        $markdown = preg_replace_callback('/:(cite|citet|citep):\x60([^\x60]+)\x60/', fn(array $m): string =>
+            '[' . str_replace(',', ', ', $m[2]) . ']', $markdown);
+        return preg_replace('/:(numref|eqref|ref|doc|term|math):\x60([^\x60]+)\x60/', '$2', $markdown);
+    }
+
+    /**
+     * Loads the Markdown library: autoloaded from Moodle 5.1, plain files in 4.5 and 5.0.
+     */
+    private static function load_library(): void {
+        global $CFG;
+        if (class_exists(\Michelf\MarkdownExtra::class)) {
+            return;
+        }
+        require_once($CFG->libdir . '/markdown/MarkdownInterface.php');
+        require_once($CFG->libdir . '/markdown/Markdown.php');
+        require_once($CFG->libdir . '/markdown/MarkdownExtra.php');
+    }
+
+    /**
+     * Replaces formulas outside code with tokens.
+     *
+     * @param string $markdown Markdown source
+     * @return array{0: string, 1: string[]} Text with tokens and the formulas in display form
+     */
+    public static function protect_math(string $markdown): array {
+        $formulas = [];
+        // Code spans and fenced blocks are kept as they are: a "$" there is code, not maths.
+        $code = '/(\x60\x60\x60.*?\x60\x60\x60|~~~.*?~~~|\x60[^\x60\n]+\x60)/s';
+        $parts = preg_split($code, $markdown, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $out = '';
+        foreach ($parts as $i => $part) {
+            if ($i % 2 === 1) {
+                $out .= $part;
+                continue;
+            }
+            $part = preg_replace_callback(
+                '/\$\$(.+?)\$\$|\\\\\[(.+?)\\\\\]|\\\\begin\{(equation|align|gather|multline)(\*?)\}(.+?)\\\\end\{\3\4\}/s',
+                static function (array $m) use (&$formulas): string {
+                    $formulas[] = isset($m[5]) && $m[5] !== ''
+                        ? '$$\begin{' . $m[3] . $m[4] . '}' . $m[5] . '\end{' . $m[3] . $m[4] . '}$$'
+                        : '$$' . ($m[1] !== '' ? $m[1] : $m[2]) . '$$';
+                    // Blank lines around display maths keep it out of the surrounding paragraph.
+                    return "\n\n" . self::TOKEN . (count($formulas) - 1) . "X\n\n";
+                },
+                $part
+            );
+            $part = preg_replace_callback(
+                '/\\\\\((.+?)\\\\\)|(?<![\\\\$\w])\$(?=\S)([^$\n]+?)(?<=\S)\$(?![\w$])/',
+                static function (array $m) use (&$formulas): string {
+                    $tex = ($m[1] ?? '') !== '' ? $m[1] : $m[2];
+                    // Money such as "$5 and $10", not maths: skip a lone number.
+                    if (preg_match('/^\d+([.,]\d+)?$/', $tex)) {
+                        return $m[0];
+                    }
+                    $formulas[] = '\(' . $tex . '\)';
+                    return self::TOKEN . (count($formulas) - 1) . 'X';
+                },
+                $part
+            );
+            $out .= $part;
+        }
+        return [$out, $formulas];
+    }
+
+    /**
+     * Puts the formulas back, HTML-escaped.
+     *
+     * @param string $html Converted HTML with tokens
+     * @param string[] $formulas Formulas
+     * @return string
+     */
+    public static function restore_math(string $html, array $formulas): string {
+        $html = preg_replace_callback('/<p>' . self::TOKEN . '(\d+)X<\/p>/', static function (array $m) use ($formulas): string {
+            return '<div class="local-oercourses-math">' . htmlspecialchars($formulas[(int)$m[1]] ?? '', ENT_NOQUOTES) . '</div>';
+        }, $html);
+        return preg_replace_callback('/' . self::TOKEN . '(\d+)X/', static function (array $m) use ($formulas): string {
+            return htmlspecialchars($formulas[(int)$m[1]] ?? '', ENT_NOQUOTES);
+        }, $html);
+    }
+}

@@ -1,0 +1,336 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+declare(strict_types=1);
+
+namespace local_oercourses\source;
+
+defined('MOODLE_INTERNAL') || die();
+
+global $CFG;
+require_once($CFG->libdir . '/filelib.php');
+
+/**
+ * Minimal read-only client for the GitHub REST API.
+ *
+ * Only api.github.com and raw.githubusercontent.com are contacted, through Moodle's curl wrapper so the site's
+ * blocked hosts and ports, proxy settings and the curl security helper apply. Owner and repository names are
+ * validated before they reach a URL, responses are size-limited and redirects are capped.
+ *
+ * @package    local_oercourses
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class github_client {
+    /** @var string API base URL. */
+    public const API = 'https://api.github.com';
+
+    /** @var int Largest response accepted, in bytes. Licence files are a few kilobytes. */
+    public const MAX_RESPONSE = 512 * 1024;
+
+    /** @var string Base URL for file contents pinned to a commit. */
+    public const RAW = 'https://raw.githubusercontent.com';
+
+    /** @var string[] The only hosts this client contacts. */
+    public const HOSTS = ['api.github.com', 'raw.githubusercontent.com'];
+
+    /** @var int Largest tree listing accepted, in bytes. GitHub truncates trees at 100,000 entries or 7 MB. */
+    public const MAX_TREE = 8 * 1024 * 1024;
+
+    /** @var string Pattern for owner and repository names accepted by GitHub. */
+    public const NAME_PATTERN = '/^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,99})$/';
+
+    /**
+     * Fetches the detected licence and the licence file of a repository.
+     *
+     * @param string $owner Repository owner
+     * @param string $repo Repository name
+     * @param string $ref Branch or tag
+     * @return array{found: bool, spdx: ?string, text: ?string}
+     * @throws \moodle_exception When the request fails or the API refuses it
+     */
+    public function fetch_license(string $owner, string $repo, string $ref): array {
+        $data = $this->get_json($owner, $repo, 'license', ['ref' => $ref]);
+        if ($data === null) {
+            return ['found' => false, 'spdx' => null, 'text' => null];
+        }
+        $spdx = isset($data['license']['spdx_id']) && is_string($data['license']['spdx_id'])
+            ? $data['license']['spdx_id'] : null;
+        return ['found' => true, 'spdx' => $spdx, 'text' => $this->decode_content($data)];
+    }
+
+    /**
+     * Fetches the public metadata of a repository: display name, description and default branch.
+     *
+     * @param string $owner Repository owner
+     * @param string $repo Repository name
+     * @return array{found: bool, name: ?string, description: ?string, defaultbranch: ?string, archived: bool}
+     * @throws \moodle_exception When the request fails or the API refuses it
+     */
+    public function fetch_repository(string $owner, string $repo): array {
+        $data = $this->get_json($owner, $repo, '', []);
+        if ($data === null) {
+            return ['found' => false, 'name' => null, 'description' => null, 'defaultbranch' => null, 'archived' => false];
+        }
+        $text = fn(string $key): ?string => isset($data[$key]) && is_string($data[$key]) && $data[$key] !== ''
+            ? $data[$key] : null;
+        return [
+            'found' => true,
+            'name' => $text('name'),
+            'description' => $text('description'),
+            'defaultbranch' => $text('default_branch'),
+            'archived' => !empty($data['archived']),
+        ];
+    }
+
+    /**
+     * Fetches CITATION.cff from the repository root, if present.
+     *
+     * @param string $owner Repository owner
+     * @param string $repo Repository name
+     * @param string $ref Branch or tag
+     * @return string|null File content, or null when the file does not exist
+     * @throws \moodle_exception When the request fails or the API refuses it
+     */
+    public function fetch_citation(string $owner, string $repo, string $ref): ?string {
+        $data = $this->get_json($owner, $repo, 'contents/CITATION.cff', ['ref' => $ref]);
+        return $data === null ? null : $this->decode_content($data);
+    }
+
+    /**
+     * Resolves the commit a branch points to, so that everything read afterwards is pinned to it.
+     *
+     * @param string $owner Repository owner
+     * @param string $repo Repository name
+     * @param string $branch Branch name
+     * @return string|null 40 character commit SHA, or null when the branch does not exist
+     * @throws \moodle_exception
+     */
+    public function resolve_commit(string $owner, string $repo, string $branch): ?string {
+        $data = $this->get_json($owner, $repo, 'commits/' . rawurlencode($branch), []);
+        $sha = is_array($data) ? ($data['sha'] ?? null) : null;
+        return is_string($sha) && preg_match('/^[0-9a-f]{40}$/', $sha) ? $sha : null;
+    }
+
+    /**
+     * Lists every file of a commit with the Git trees API.
+     *
+     * @param string $owner Repository owner
+     * @param string $repo Repository name
+     * @param string $sha Commit SHA
+     * @return array{files: array<string, array{sha: string, size: int}>, truncated: bool} Files keyed by path
+     * @throws \moodle_exception
+     */
+    public function fetch_tree(string $owner, string $repo, string $sha): array {
+        self::require_sha($sha);
+        $data = $this->get_json($owner, $repo, 'git/trees/' . $sha, ['recursive' => 1], self::MAX_TREE);
+        $files = [];
+        foreach (($data['tree'] ?? []) as $entry) {
+            if (($entry['type'] ?? '') !== 'blob' || !is_string($entry['path'] ?? null) || !is_string($entry['sha'] ?? null)) {
+                continue;
+            }
+            $files[$entry['path']] = ['sha' => $entry['sha'], 'size' => (int)($entry['size'] ?? 0)];
+        }
+        return ['files' => $files, 'truncated' => !empty($data['truncated'])];
+    }
+
+    /**
+     * Downloads one file of a commit from raw.githubusercontent.com.
+     *
+     * @param string $owner Repository owner
+     * @param string $repo Repository name
+     * @param string $sha Commit SHA, so the content can never change under a generated course
+     * @param string $path File path inside the repository
+     * @param int $maxbytes Largest file accepted
+     * @return string|null File content, or null when the file does not exist
+     * @throws \moodle_exception
+     */
+    public function fetch_raw(string $owner, string $repo, string $sha, string $path, int $maxbytes): ?string {
+        self::require_name($owner, $repo);
+        self::require_sha($sha);
+        $path = self::clean_path($path);
+        if ($path === null) {
+            throw new \moodle_exception('errorinvalidpath', 'local_oercourses');
+        }
+        $segments = array_map('rawurlencode', explode('/', $path));
+        $url = self::RAW . '/' . rawurlencode($owner) . '/' . rawurlencode($repo) . '/' . $sha . '/' . implode('/', $segments);
+        [$body, $code] = $this->request($url, ['User-Agent: Moodle-local_oercourses'], $maxbytes);
+        if ($code === 404) {
+            return null;
+        }
+        if ($code !== 200) {
+            throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'HTTP ' . $code);
+        }
+        return $body;
+    }
+
+    /**
+     * Normalises a repository path and rejects anything that could leave the repository.
+     *
+     * @param string $path Path, possibly with "./" and "../" segments
+     * @return string|null Clean path, or null when it is not valid
+     */
+    public static function clean_path(string $path): ?string {
+        $path = str_replace('\\', '/', $path);
+        $parts = [];
+        foreach (explode('/', $path) as $part) {
+            if ($part === '' || $part === '.') {
+                continue;
+            }
+            if ($part === '..') {
+                if (!$parts) {
+                    return null;
+                }
+                array_pop($parts);
+                continue;
+            }
+            if (preg_match('/[\x00-\x1f]/', $part)) {
+                return null;
+            }
+            $parts[] = $part;
+        }
+        $clean = implode('/', $parts);
+        return $clean === '' || strlen($clean) > 255 ? null : $clean;
+    }
+
+    /**
+     * Throws when an owner or repository name is not valid.
+     *
+     * @param string $owner Owner
+     * @param string $repo Repository
+     * @throws \moodle_exception
+     */
+    private static function require_name(string $owner, string $repo): void {
+        if (!preg_match(self::NAME_PATTERN, $owner) || !preg_match(self::NAME_PATTERN, $repo)) {
+            throw new \moodle_exception('errorinvalidrepo', 'local_oercourses');
+        }
+    }
+
+    /**
+     * Throws when a commit SHA is not valid.
+     *
+     * @param string $sha SHA
+     * @throws \coding_exception
+     */
+    private static function require_sha(string $sha): void {
+        if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
+            throw new \coding_exception('Invalid commit SHA');
+        }
+    }
+
+    /**
+     * Performs a GET request against a repository endpoint.
+     *
+     * @param string $owner Repository owner
+     * @param string $repo Repository name
+     * @param string $path Endpoint below /repos/{owner}/{repo}/
+     * @param array $params Query parameters
+     * @param int $maxbytes Largest response accepted
+     * @return array|null Decoded JSON, or null on 404
+     * @throws \moodle_exception
+     */
+    protected function get_json(
+        string $owner,
+        string $repo,
+        string $path,
+        array $params,
+        int $maxbytes = self::MAX_RESPONSE
+    ): ?array {
+        self::require_name($owner, $repo);
+
+        $base = self::API . '/repos/' . rawurlencode($owner) . '/' . rawurlencode($repo);
+        $url = new \moodle_url($path === '' ? $base : $base . '/' . $path, $params);
+
+        $headers = [
+            'Accept: application/vnd.github+json',
+            'X-GitHub-Api-Version: 2022-11-28',
+            'User-Agent: Moodle-local_oercourses',
+        ];
+        $token = trim((string)get_config('local_oercourses', 'githubtoken'));
+        if ($token !== '') {
+            $headers[] = 'Authorization: Bearer ' . $token;
+        }
+
+        [$body, $code] = $this->request($url->out(false), $headers, $maxbytes);
+        $data = json_decode($body, true);
+
+        // The PHPUnit curl mock always reports 200, so a "Not Found" body is treated as 404 as well.
+        if ($code === 404 || (is_array($data) && ($data['message'] ?? null) === 'Not Found' && !isset($data['sha']))) {
+            return null;
+        }
+        // GitHub answers 403 or 429 with a "rate limit" message when the limit is hit; other 403s are refusals.
+        $ratelimited = $code === 429 || ($code === 403 && stripos((string)($data['message'] ?? ''), 'rate limit') !== false);
+        if ($ratelimited) {
+            throw new \moodle_exception('errorratelimit', 'local_oercourses');
+        }
+        if ($code !== 200 || !is_array($data)) {
+            throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'HTTP ' . $code);
+        }
+        return $data;
+    }
+
+    /**
+     * Sends a GET request through Moodle's curl wrapper with timeouts, a size limit and HTTPS only.
+     *
+     * @param string $url Absolute URL on an allowed host
+     * @param array $headers Request headers
+     * @param int $maxbytes Largest response accepted
+     * @return array{0: string, 1: int} Body and HTTP status
+     * @throws \moodle_exception
+     */
+    protected function request(string $url, array $headers, int $maxbytes): array {
+        $host = parse_url($url, PHP_URL_HOST);
+        if (!in_array($host, self::HOSTS, true)) {
+            throw new \coding_exception('Host not allowed: ' . $host);
+        }
+        // Clamp so a misconfigured value can neither hang cron nor fail every request.
+        $timeout = min(120, max(5, (int)get_config('local_oercourses', 'requesttimeout')));
+        $curl = new \curl();
+        $curl->setHeader($headers);
+        $body = $curl->get($url, [], [
+            'CURLOPT_TIMEOUT' => $timeout,
+            'CURLOPT_CONNECTTIMEOUT' => min(10, $timeout),
+            'CURLOPT_FOLLOWLOCATION' => true,
+            'CURLOPT_MAXREDIRS' => 3,
+            'CURLOPT_PROTOCOLS' => CURLPROTO_HTTPS,
+            'CURLOPT_REDIR_PROTOCOLS' => CURLPROTO_HTTPS,
+            'CURLOPT_MAXFILESIZE' => $maxbytes,
+        ]);
+        if ($curl->get_errno()) {
+            throw new \moodle_exception('errorupstream', 'local_oercourses', '', $curl->error);
+        }
+        if (!is_string($body) || strlen($body) > $maxbytes) {
+            throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'response too large');
+        }
+        $info = $curl->get_info();
+        return [$body, (int)($info['http_code'] ?? 0)];
+    }
+
+    /**
+     * Decodes the base64 content of a contents or licence response.
+     *
+     * @param array $data Decoded response
+     * @return string|null
+     */
+    private function decode_content(array $data): ?string {
+        if (($data['encoding'] ?? '') !== 'base64' || !isset($data['content']) || !is_string($data['content'])) {
+            return null;
+        }
+        $decoded = base64_decode($data['content'], false);
+        return $decoded === false ? null : $decoded;
+    }
+}

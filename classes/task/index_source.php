@@ -1,0 +1,72 @@
+<?php
+// This file is part of Moodle - https://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+
+declare(strict_types=1);
+
+namespace local_oercourses\task;
+
+use local_oercourses\helper;
+use local_oercourses\source\indexer;
+use local_oercourses\source\registry;
+
+/**
+ * Ad hoc task that indexes one source.
+ *
+ * @package    local_oercourses
+ * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @author     Fliega
+ * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class index_source extends \core\task\adhoc_task {
+    /**
+     * Returns the task name shown to administrators.
+     *
+     * @return string
+     */
+    public function get_name() {
+        return get_string('taskindexsource', 'local_oercourses');
+    }
+
+    /**
+     * Runs the task.
+     */
+    public function execute() {
+        if (!helper::is_enabled()) {
+            mtrace('local_oercourses is disabled, nothing to do.');
+            return;
+        }
+        $data = $this->get_custom_data();
+        $sourceid = (int)($data->sourceid ?? 0);
+        if (!$sourceid || !registry::get($sourceid, IGNORE_MISSING)) {
+            mtrace("Source {$sourceid} no longer exists.");
+            return;
+        }
+        $start = microtime(true);
+        $stats = (new indexer())->index($sourceid, !empty($data->force));
+        mtrace(sprintf(
+            'Source %d: %s at %s, %d added, %d updated, %d unchanged, %d removed, %d failed (%.1f s).',
+            $sourceid,
+            $stats['status'],
+            $stats['commit'] ?? '-',
+            $stats['added'],
+            $stats['updated'],
+            $stats['unchanged'],
+            $stats['removed'],
+            $stats['failed'],
+            microtime(true) - $start
+        ));
+    }
+}

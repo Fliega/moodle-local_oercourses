@@ -1,0 +1,88 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_oercourses/registry_panels
+
+    Governance policy switches and the "Add repository" scan card above the registry table.
+
+    Author: Fliega (https://github.com/Fliega)
+
+    Context variables required for this template:
+    * switches - List of name, id, label, hint and checked
+    * policyaction - URL the policy form posts to
+    * scanaction - URL the scan form sends the repository URL to
+    * manualaction - URL of the empty source form
+    * sesskey - Session key
+
+    Example context (json):
+    {
+        "switches": [
+            {"name": "allowcustomrepos", "id": "local-oercourses-policy-allowcustomrepos",
+             "label": "Allow teachers to add custom repositories", "hint": "Off by default.", "checked": false},
+            {"name": "requiredisclaimer", "id": "local-oercourses-policy-requiredisclaimer",
+             "label": "Require a legal responsibility notice", "hint": "Logged with user, time and IP.", "checked": true}
+        ],
+        "policyaction": "https://example.com/local/oercourses/sources.php",
+        "scanaction": "https://example.com/local/oercourses/edit.php",
+        "manualaction": "https://example.com/local/oercourses/edit.php",
+        "sesskey": "abc123"
+    }
+}}
+<div class="row g-3 mb-4 local-oercourses-panels">
+    <div class="col-lg-7">
+        <section class="card h-100" aria-labelledby="local-oercourses-policy-heading">
+            <div class="card-body">
+                <h3 id="local-oercourses-policy-heading" class="h5 card-title">{{#str}} policyheading, local_oercourses {{/str}}</h3>
+                <form method="post" action="{{policyaction}}">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}">
+                    <input type="hidden" name="action" value="savepolicy">
+                    {{#switches}}
+                        <div class="form-check form-switch mb-3">
+                            <input type="hidden" name="{{name}}" value="0">
+                            <input class="form-check-input" type="checkbox" role="switch" name="{{name}}" value="1" id="{{id}}"
+                                aria-describedby="{{id}}-hint" {{#checked}}checked{{/checked}}>
+                            <label class="form-check-label fw-bold" for="{{id}}">{{label}}</label>
+                            <div id="{{id}}-hint" class="small text-body-secondary">{{hint}}</div>
+                        </div>
+                    {{/switches}}
+                    <div class="form-check form-switch mb-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="local-oercourses-policy-nd" checked disabled
+                            aria-describedby="local-oercourses-policy-nd-hint">
+                        <label class="form-check-label fw-bold" for="local-oercourses-policy-nd">{{#str}} blocknoderivatives, local_oercourses {{/str}}</label>
+                        <div id="local-oercourses-policy-nd-hint" class="small text-body-secondary">{{#str}} blocknoderivatives_hint, local_oercourses {{/str}}</div>
+                    </div>
+                    <button type="submit" class="btn btn-secondary">{{#str}} savepolicy, local_oercourses {{/str}}</button>
+                </form>
+            </div>
+        </section>
+    </div>
+    <div class="col-lg-5">
+        <section class="card h-100" aria-labelledby="local-oercourses-scan-heading">
+            <div class="card-body">
+                <h3 id="local-oercourses-scan-heading" class="h5 card-title">{{#str}} addsource, local_oercourses {{/str}}</h3>
+                <p class="small text-body-secondary">{{#str}} scanintro, local_oercourses {{/str}}</p>
+                <form method="get" action="{{scanaction}}">
+                    <label for="local-oercourses-scan-url" class="form-label">{{#str}} repository, local_oercourses {{/str}}</label>
+                    <input type="url" class="form-control mb-3" id="local-oercourses-scan-url" name="repourl" required
+                        placeholder="https://github.com/owner/repository" pattern="https://(www\.)?github\.com/.+">
+                    <button type="submit" class="btn btn-primary w-100">{{#str}} scanrepository, local_oercourses {{/str}}</button>
+                </form>
+                <p class="small mt-2 mb-0"><a href="{{manualaction}}">{{#str}} addmanually, local_oercourses {{/str}}</a></p>
+            </div>
+        </section>
+    </div>
+</div>

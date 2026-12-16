@@ -1,0 +1,60 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_oercourses/job_status
+
+    Progress and result of a course generation job.
+
+    Author: Fliega (https://github.com/Fliega)
+
+    Example context (json):
+    {
+        "fullname": "Grundlagen des maschinellen Lernens", "shortname": "GML-WS26", "modules": 6, "sections": 3,
+        "status": "Building", "colour": "primary", "progress": 45, "active": true, "completed": false, "failed": false,
+        "courseurl": null, "license": "CC-BY-SA-4.0", "warnings": [], "haswarnings": false,
+        "builderurl": "https://example.com/local/oercourses/builder.php"
+    }
+}}
+<section class="card local-oercourses-job" aria-labelledby="local-oercourses-job-heading">
+    <div class="card-body">
+        <h3 id="local-oercourses-job-heading" class="h5 card-title">{{fullname}} <span class="text-body-secondary small">({{shortname}})</span></h3>
+        <p class="mb-2">
+            <span class="badge text-bg-{{colour}}">{{status}}</span>
+            <span class="small text-body-secondary">{{#str}} jobsummary, local_oercourses, { "modules": {{modules}}, "sections": {{sections}} } {{/str}}</span>
+        </p>
+        <div class="progress mb-3" role="progressbar" aria-label="{{#str}} progress, local_oercourses {{/str}}"
+            aria-valuenow="{{progress}}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar {{#active}}progress-bar-striped progress-bar-animated{{/active}} bg-{{colour}}" style="width: {{progress}}%">{{progress}}%</div>
+        </div>
+        {{#active}}<p class="small text-body-secondary" role="status">{{#str}} jobwaiting, local_oercourses {{/str}}</p>{{/active}}
+        {{#license}}<p class="small mb-2">{{#str}} outputlicense, local_oercourses {{/str}}: <code>{{license}}</code></p>{{/license}}
+        {{#completed}}
+            <p>{{#str}} jobdone, local_oercourses {{/str}}</p>
+        {{/completed}}
+        {{#failed}}
+            <div class="alert alert-danger" role="alert">{{#str}} jobfailed, local_oercourses {{/str}}</div>
+        {{/failed}}
+        {{#haswarnings}}
+            <h4 class="h6">{{#str}} jobwarnings, local_oercourses {{/str}}</h4>
+            <ul class="small">{{#warnings}}<li>{{text}}</li>{{/warnings}}</ul>
+        {{/haswarnings}}
+        <div class="d-flex gap-2 flex-wrap">
+            {{#courseurl}}<a class="btn btn-primary" href="{{courseurl}}">{{#str}} opencourse, local_oercourses {{/str}}</a>{{/courseurl}}
+            <a class="btn btn-secondary" href="{{builderurl}}">{{#str}} backtobuilder, local_oercourses {{/str}}</a>
+        </div>
+    </div>
+</section>

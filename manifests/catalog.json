@@ -1,0 +1,114 @@
+{
+    "schema": 1,
+    "comment": "Curated OER sources seeded on install. Licences were read from each repository's LICENSE file on 2026-12-14 and are re-checked upstream by the licence task. No third-party content is bundled; entries only point to upstream repositories.",
+    "sources": [
+        {
+            "idnumber": "d2l-en",
+            "name": "Dive into Deep Learning",
+            "repourl": "https://github.com/d2l-ai/d2l-en",
+            "branch": "master",
+            "license": "CC-BY-SA-4.0",
+            "subjects": "deep learning, neural networks, linear algebra, optimisation, pytorch, jax, tensorflow",
+            "description": "Interactive deep learning book with code, maths and discussions, used at many universities."
+        },
+        {
+            "idnumber": "hf-course",
+            "name": "Hugging Face NLP Course",
+            "repourl": "https://github.com/huggingface/course",
+            "branch": "main",
+            "license": "Apache-2.0",
+            "subjects": "natural language processing, transformers, attention, pytorch",
+            "description": "Course on natural language processing with the Transformers, Datasets and Tokenizers libraries."
+        },
+        {
+            "idnumber": "hf-diffusion",
+            "name": "Hugging Face Diffusion Models Class",
+            "repourl": "https://github.com/huggingface/diffusion-models-class",
+            "branch": "main",
+            "license": "Apache-2.0",
+            "subjects": "generative models, diffusion, computer vision, pytorch",
+            "description": "Hands-on units on the theory and practice of diffusion models."
+        },
+        {
+            "idnumber": "hf-agents",
+            "name": "Hugging Face Agents Course",
+            "repourl": "https://github.com/huggingface/agents-course",
+            "branch": "main",
+            "license": "Apache-2.0",
+            "subjects": "ai agents, large language models, tool use",
+            "description": "Course on building and evaluating AI agents."
+        },
+        {
+            "idnumber": "ms-ml-beginners",
+            "name": "Machine Learning for Beginners",
+            "repourl": "https://github.com/microsoft/ML-For-Beginners",
+            "branch": "main",
+            "license": "MIT",
+            "subjects": "machine learning, regression, classification, clustering, scikit-learn",
+            "description": "Twelve-week curriculum on classic machine learning with Scikit-learn."
+        },
+        {
+            "idnumber": "ms-ai-beginners",
+            "name": "Artificial Intelligence for Beginners",
+            "repourl": "https://github.com/microsoft/AI-For-Beginners",
+            "branch": "main",
+            "license": "MIT",
+            "subjects": "artificial intelligence, neural networks, computer vision, natural language processing, pytorch, tensorflow",
+            "description": "Twelve-week curriculum covering symbolic AI, neural networks, vision and language."
+        },
+        {
+            "idnumber": "ms-ds-beginners",
+            "name": "Data Science for Beginners",
+            "repourl": "https://github.com/microsoft/Data-Science-For-Beginners",
+            "branch": "main",
+            "license": "MIT",
+            "subjects": "data science, statistics, visualisation, pandas, numpy",
+            "description": "Ten-week curriculum on data science foundations."
+        },
+        {
+            "idnumber": "ms-genai-beginners",
+            "name": "Generative AI for Beginners",
+            "repourl": "https://github.com/microsoft/generative-ai-for-beginners",
+            "branch": "main",
+            "license": "MIT",
+            "subjects": "generative ai, large language models, prompt engineering, retrieval augmented generation",
+            "description": "Lessons on building generative AI applications."
+        },
+        {
+            "idnumber": "stanford-cs231n",
+            "name": "Stanford CS231n Course Notes",
+            "repourl": "https://github.com/cs231n/cs231n.github.io",
+            "branch": "master",
+            "license": "MIT",
+            "subjects": "computer vision, convolutional neural networks, backpropagation, numpy",
+            "description": "Notes of Stanford's CS231n course on deep learning for computer vision."
+        },
+        {
+            "idnumber": "nn-zero-to-hero",
+            "name": "Neural Networks: Zero to Hero",
+            "repourl": "https://github.com/karpathy/nn-zero-to-hero",
+            "branch": "master",
+            "license": "MIT",
+            "subjects": "neural networks, backpropagation, language models, transformers, pytorch",
+            "description": "Notebooks that build neural networks and language models from scratch."
+        },
+        {
+            "idnumber": "pytorch-deep-learning",
+            "name": "Zero to Mastery PyTorch",
+            "repourl": "https://github.com/mrdbourke/pytorch-deep-learning",
+            "branch": "main",
+            "license": "MIT",
+            "subjects": "deep learning, pytorch, computer vision, transfer learning",
+            "description": "Notebook-based course on deep learning with PyTorch."
+        },
+        {
+            "idnumber": "jax-ai-stack",
+            "name": "JAX AI Stack Tutorials",
+            "repourl": "https://github.com/jax-ml/jax-ai-stack",
+            "branch": "main",
+            "license": "Apache-2.0",
+            "subjects": "jax, flax, optax, deep learning",
+            "description": "Tutorials for machine learning with JAX, Flax and Optax."
+        }
+    ]
+}

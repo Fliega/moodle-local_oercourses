@@ -1,0 +1,255 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_oercourses/course_builder
+
+    Teacher course builder: search the module index and assemble a course in the cart.
+
+    Author: Fliega (https://github.com/Fliega)
+
+    Example context (json):
+    {
+        "actionurl": "https://example.com/local/oercourses/builder.php?categoryid=1",
+        "searchurl": "https://example.com/local/oercourses/builder.php",
+        "categoryid": 1, "sesskey": "abc", "q": "regression", "browser": false,
+        "sources": [{"value": 1, "label": "Dive into Deep Learning", "selected": false}],
+        "frameworks": [{"value": "PyTorch", "label": "PyTorch", "selected": true}],
+        "difficulties": [{"value": 1, "label": "Beginner", "selected": false}],
+        "results": [{"id": 5, "title": "Linear Regression", "source": "Dive into Deep Learning",
+            "repository": "d2l-ai/d2l-en", "path": "chapter_linear-regression/linear-regression.md", "notebook": false,
+            "chapters": 13, "frameworks": [{"name": "PyTorch"}], "difficulty": "Intermediate", "gpu": false,
+            "browserready": false, "license": "CC-BY-SA-4.0", "custom": false, "incart": false}],
+        "hasresults": true, "total": 1, "pagingbar": "",
+        "sections": [{"position": 0, "number": 1, "title": "Week 1", "empty": true, "removable": false, "items": []}],
+        "count": 0, "cartempty": true, "partial": false, "coverage": "12 of 12 sources searchable, 340 modules",
+        "missing": null, "nothingindexed": false, "unindexed": [], "hasunindexed": false, "canindex": false, "cronlate": null,
+        "categories": [{"id": 1, "name": "Informatik", "selected": true}],
+        "fullname": "", "shortname": "", "license": null, "needsdisclaimer": false,
+        "errors": [], "haserrors": false, "jobsurl": "https://example.com/local/oercourses/job.php"
+    }
+}}
+<div class="row g-4 local-oercourses-builder">
+    <div class="col-lg-7">
+        <section aria-labelledby="local-oercourses-search-heading">
+            <h3 id="local-oercourses-search-heading" class="h5">{{#str}} searchmodules, local_oercourses {{/str}}</h3>
+            {{#missing}}
+            <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 local-oercourses-coverage" role="status">
+                <div class="flex-grow-1">
+                    <strong>{{missing}}</strong>
+                    {{#nothingindexed}}<div class="small">{{#str}} indexnothingyet, local_oercourses {{/str}}</div>{{/nothingindexed}}
+                    {{#cronlate}}<div class="small">{{cronlate}}</div>{{/cronlate}}
+                    {{^canindex}}<div class="small">{{#str}} indexaskadmin, local_oercourses {{/str}}</div>{{/canindex}}
+                </div>
+                {{#canindex}}
+                <form method="post" action="{{actionurl}}" class="m-0">
+                    <input type="hidden" name="sesskey" value="{{sesskey}}">
+                    <button type="submit" name="op" value="indexnow" class="btn btn-warning btn-sm">{{#str}} indexnow, local_oercourses {{/str}}</button>
+                </form>
+                {{/canindex}}
+            </div>
+            {{/missing}}
+            <form method="get" action="{{searchurl}}" class="card card-body mb-3" role="search">
+                <input type="hidden" name="categoryid" value="{{categoryid}}">
+                <div class="row g-2 align-items-end">
+                    <div class="col-md-12 mb-2">
+                        <label class="form-label" for="local-oercourses-q">{{#str}} searchterms, local_oercourses {{/str}}</label>
+                        <input type="search" class="form-control" id="local-oercourses-q" name="q" value="{{q}}"
+                            placeholder="{{#str}} searchplaceholder, local_oercourses {{/str}}" aria-describedby="local-oercourses-q-help">
+                        <div id="local-oercourses-q-help" class="form-text">{{#str}} searchhelp, local_oercourses {{/str}}</div>
+                    </div>
+                    <div class="col-md-4 mb-2">
+                        <label class="form-label" for="local-oercourses-source">{{#str}} source, local_oercourses {{/str}}</label>
+                        <select class="form-select" id="local-oercourses-source" name="source">
+                            <option value="0">{{#str}} any, local_oercourses {{/str}}</option>
+                            {{#sources}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/sources}}
+                        </select>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <label class="form-label" for="local-oercourses-framework">{{#str}} framework, local_oercourses {{/str}}</label>
+                        <select class="form-select" id="local-oercourses-framework" name="framework">
+                            <option value="">{{#str}} any, local_oercourses {{/str}}</option>
+                            {{#frameworks}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/frameworks}}
+                        </select>
+                    </div>
+                    <div class="col-md-3 mb-2">
+                        <label class="form-label" for="local-oercourses-difficulty">{{#str}} difficulty, local_oercourses {{/str}}</label>
+                        <select class="form-select" id="local-oercourses-difficulty" name="difficulty">
+                            <option value="0">{{#str}} any, local_oercourses {{/str}}</option>
+                            {{#difficulties}}<option value="{{value}}" {{#selected}}selected{{/selected}}>{{label}}</option>{{/difficulties}}
+                        </select>
+                    </div>
+                    <div class="col-md-2 mb-2">
+                        <button type="submit" class="btn btn-primary w-100">{{#str}} search {{/str}}</button>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="browser" value="1" id="local-oercourses-browser" {{#browser}}checked{{/browser}}>
+                            <label class="form-check-label" for="local-oercourses-browser">{{#str}} browseronly, local_oercourses {{/str}}</label>
+                        </div>
+                    </div>
+                </div>
+            </form>
+            <p class="text-body-secondary small" role="status">{{#str}} resultcount, local_oercourses, {{total}} {{/str}} &middot; {{coverage}}</p>
+            {{#partial}}
+                <div class="alert alert-info py-2 small">{{#str}} partialresults, local_oercourses {{/str}}</div>
+            {{/partial}}
+            {{^hasresults}}
+                <div class="alert alert-info">{{#str}} noresults, local_oercourses {{/str}}</div>
+            {{/hasresults}}
+            {{#hasunindexed}}
+                <div class="small mb-3">
+                    <p class="mb-1">{{#str}} unindexedmatches, local_oercourses {{/str}}</p>
+                    <ul class="mb-0">{{#unindexed}}<li>{{name}}</li>{{/unindexed}}</ul>
+                </div>
+            {{/hasunindexed}}
+            <ul class="list-unstyled">
+                {{#results}}
+                <li class="card mb-2 local-oercourses-result">
+                    <div class="card-body py-2 d-flex gap-3 align-items-start">
+                        <div class="flex-grow-1">
+                            <h4 class="h6 mb-1">{{title}}</h4>
+                            <div class="small text-body-secondary mb-1">{{source}} &middot; <code>{{path}}</code></div>
+                            <div class="d-flex flex-wrap gap-1">
+                                <span class="badge text-bg-secondary">{{#notebook}}{{#str}} notebook, local_oercourses {{/str}}{{/notebook}}{{^notebook}}{{#str}} markdown, local_oercourses {{/str}}{{/notebook}}</span>
+                                <span class="badge text-bg-secondary">{{#str}} chaptercount, local_oercourses, {{chapters}} {{/str}}</span>
+                                <span class="badge text-bg-secondary">{{difficulty}}</span>
+                                {{#frameworks}}<span class="badge text-bg-info">{{name}}</span>{{/frameworks}}
+                                {{#browserready}}<span class="badge text-bg-success">{{#str}} runsinbrowser, local_oercourses {{/str}}</span>{{/browserready}}
+                                {{#gpu}}<span class="badge text-bg-warning">{{#str}} needsgpu, local_oercourses {{/str}}</span>{{/gpu}}
+                                <span class="badge text-bg-light border">{{license}}</span>
+                            </div>
+                        </div>
+                        <div class="flex-shrink-0">
+                            {{#incart}}
+                                <span class="badge text-bg-success">{{#str}} incart, local_oercourses {{/str}}</span>
+                            {{/incart}}
+                            {{^incart}}
+                            <form method="post" action="{{actionurl}}">
+                                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                                <input type="hidden" name="op" value="add-{{id}}">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">
+                                    {{#str}} addtocourse, local_oercourses {{/str}}<span class="visually-hidden">: {{title}}</span>
+                                </button>
+                            </form>
+                            {{/incart}}
+                        </div>
+                    </div>
+                </li>
+                {{/results}}
+            </ul>
+            {{{pagingbar}}}
+        </section>
+    </div>
+    <div class="col-lg-5">
+        <section class="card local-oercourses-cart" aria-labelledby="local-oercourses-cart-heading">
+            <form method="post" action="{{actionurl}}" class="card-body">
+                <input type="hidden" name="sesskey" value="{{sesskey}}">
+                <input type="hidden" name="detailsposted" value="1">
+                <h3 id="local-oercourses-cart-heading" class="h5 card-title">
+                    {{#str}} coursecart, local_oercourses {{/str}}
+                    <span class="badge rounded-pill text-bg-primary">{{count}}</span>
+                </h3>
+                {{#haserrors}}
+                    <div class="alert alert-danger" role="alert">
+                        <p class="mb-1 fw-bold">{{#str}} buildproblems, local_oercourses {{/str}}</p>
+                        <ul class="mb-0">{{#errors}}<li>{{message}}</li>{{/errors}}</ul>
+                    </div>
+                {{/haserrors}}
+                {{#cartempty}}<p class="text-body-secondary small">{{#str}} cartemptyhint, local_oercourses {{/str}}</p>{{/cartempty}}
+                {{#sections}}
+                <fieldset class="border rounded p-2 mb-2">
+                    <legend class="visually-hidden">{{#str}} sectionnumber, local_oercourses, {{number}} {{/str}}</legend>
+                    <div class="d-flex gap-2 align-items-center mb-2">
+                        <label class="visually-hidden" for="local-oercourses-section-{{position}}">{{#str}} sectiontitle, local_oercourses, {{number}} {{/str}}</label>
+                        <input type="text" class="form-control form-control-sm fw-bold" id="local-oercourses-section-{{position}}"
+                            name="sectiontitle[{{position}}]" value="{{title}}" maxlength="255">
+                        {{#removable}}
+                        <button type="submit" name="op" value="removesection-{{position}}" class="btn btn-sm btn-link text-danger"
+                            title="{{#str}} removesection, local_oercourses {{/str}}">
+                            {{#pix}} t/delete, core, {{#str}} removesection, local_oercourses {{/str}} {{/pix}}
+                        </button>
+                        {{/removable}}
+                    </div>
+                    {{#empty}}<p class="small text-body-secondary mb-1">{{#str}} sectionempty, local_oercourses {{/str}}</p>{{/empty}}
+                    <ol class="list-unstyled mb-0">
+                        {{#items}}
+                        <li class="d-flex align-items-center gap-1 py-1 border-top">
+                            <div class="flex-grow-1 small">
+                                <span class="fw-bold">{{title}}</span>
+                                <span class="d-block text-body-secondary">{{source}} &middot; {{license}}</span>
+                            </div>
+                            <button type="submit" name="op" value="up-{{id}}" class="btn btn-sm btn-link p-1" title="{{#str}} moveup {{/str}}">
+                                {{#pix}} t/up, core, {{#str}} moveup {{/str}} {{/pix}}
+                            </button>
+                            <button type="submit" name="op" value="down-{{id}}" class="btn btn-sm btn-link p-1" title="{{#str}} movedown {{/str}}">
+                                {{#pix}} t/down, core, {{#str}} movedown {{/str}} {{/pix}}
+                            </button>
+                            <button type="submit" name="op" value="remove-{{id}}" class="btn btn-sm btn-link p-1 text-danger" title="{{#str}} remove {{/str}}">
+                                {{#pix}} t/delete, core, {{#str}} remove {{/str}} {{/pix}}
+                            </button>
+                        </li>
+                        {{/items}}
+                    </ol>
+                </fieldset>
+                {{/sections}}
+                <div class="d-flex gap-2 mb-3">
+                    <button type="submit" name="op" value="addsection" class="btn btn-sm btn-secondary">{{#str}} addsection, local_oercourses {{/str}}</button>
+                    <button type="submit" name="op" value="save" class="btn btn-sm btn-secondary">{{#str}} savecart, local_oercourses {{/str}}</button>
+                </div>
+
+                {{#license}}
+                <div class="alert {{#ok}}alert-success{{/ok}}{{^ok}}alert-danger{{/ok}} py-2 small" role="status">
+                    <span class="fw-bold">{{#str}} outputlicense, local_oercourses {{/str}}:</span>
+                    {{#spdx}}<code>{{spdx}}</code>{{/spdx}} {{reason}}
+                </div>
+                {{/license}}
+
+                <h4 class="h6">{{#str}} coursedetails, local_oercourses {{/str}}</h4>
+                <div class="mb-2">
+                    <label class="form-label" for="local-oercourses-fullname">{{#str}} fullnamecourse {{/str}}</label>
+                    <input type="text" class="form-control {{#error_fullname}}is-invalid{{/error_fullname}}" id="local-oercourses-fullname"
+                        name="fullname" value="{{fullname}}" maxlength="254" {{#error_fullname}}aria-invalid="true" aria-describedby="local-oercourses-fullname-error"{{/error_fullname}}>
+                    {{#error_fullname}}<div class="invalid-feedback" id="local-oercourses-fullname-error">{{.}}</div>{{/error_fullname}}
+                </div>
+                <div class="mb-2">
+                    <label class="form-label" for="local-oercourses-shortname">{{#str}} shortnamecourse {{/str}}</label>
+                    <input type="text" class="form-control {{#error_shortname}}is-invalid{{/error_shortname}}" id="local-oercourses-shortname"
+                        name="shortname" value="{{shortname}}" maxlength="100" {{#error_shortname}}aria-invalid="true" aria-describedby="local-oercourses-shortname-error"{{/error_shortname}}>
+                    {{#error_shortname}}<div class="invalid-feedback" id="local-oercourses-shortname-error">{{.}}</div>{{/error_shortname}}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="local-oercourses-category">{{#str}} category {{/str}}</label>
+                    <select class="form-select {{#error_categoryid}}is-invalid{{/error_categoryid}}" id="local-oercourses-category" name="targetcategory">
+                        {{#categories}}<option value="{{id}}" {{#selected}}selected{{/selected}}>{{name}}</option>{{/categories}}
+                    </select>
+                    {{#error_categoryid}}<div class="invalid-feedback">{{.}}</div>{{/error_categoryid}}
+                </div>
+                {{#needsdisclaimer}}
+                <div class="form-check mb-3">
+                    <input class="form-check-input {{#error_disclaimer}}is-invalid{{/error_disclaimer}}" type="checkbox" name="disclaimer" value="1" id="local-oercourses-disclaimer">
+                    <label class="form-check-label small" for="local-oercourses-disclaimer">{{#str}} disclaimertext, local_oercourses {{/str}}</label>
+                </div>
+                {{/needsdisclaimer}}
+                <p class="small text-body-secondary">{{#str}} buildhint, local_oercourses {{/str}}</p>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="submit" name="op" value="build" class="btn btn-primary" {{#cartempty}}disabled{{/cartempty}}>{{#str}} buildcourse, local_oercourses {{/str}}</button>
+                    <a class="btn btn-link" href="{{jobsurl}}">{{#str}} myjobs, local_oercourses {{/str}}</a>
+                </div>
+            </form>
+        </section>
+    </div>
+</div>

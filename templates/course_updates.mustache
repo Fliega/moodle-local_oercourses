@@ -1,0 +1,114 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template local_oercourses/course_updates
+
+    Generated modules of a course with the state of their upstream files.
+
+    Author: Fliega (https://github.com/Fliega)
+
+    Example context (json):
+    {
+        "hasmodules": true, "pending": 1, "watchenabled": true, "checkurl": "https://example.com/local/oercourses/updates.php?id=2",
+        "modules": [
+            {"name": "Lineare Regression", "url": "https://example.com/mod/book/view.php?id=7", "hidden": false,
+             "section": "Woche 2", "source": "ML for Beginners", "filepath": "2-Regression/3-Linear/README.md",
+             "commit": "a1b2c3d", "latest": "e4f5a6b", "current": false, "outdated": true, "removed": false,
+             "modified": false, "compareurl": "https://github.com/example/repo/compare/a...b",
+             "updateurl": "https://example.com/local/oercourses/updates.php?id=2&action=update&sync=1",
+             "dismissurl": "https://example.com/local/oercourses/updates.php?id=2&action=dismiss&sync=1"},
+            {"name": "Grundlagen der Statistik", "url": "https://example.com/mod/book/view.php?id=8", "hidden": false,
+             "section": "Woche 1", "source": "Statistik offen", "filepath": "kapitel/01.md", "commit": "0f9e8d7",
+             "latest": null, "current": true, "outdated": false, "removed": false, "modified": false,
+             "compareurl": null, "updateurl": null, "dismissurl": null}
+        ]
+    }
+}}
+<div class="local-oercourses-updates">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <p class="mb-0 me-auto">
+            {{#pending}}{{#str}} updatespending, local_oercourses, {{pending}} {{/str}}{{/pending}}
+            {{^pending}}{{#str}} updatesnone, local_oercourses {{/str}}{{/pending}}
+        </p>
+        {{#hasmodules}}
+        <form method="post" action="{{checkurl}}">
+            <button type="submit" class="btn btn-secondary">{{#str}} updatescheck, local_oercourses {{/str}}</button>
+        </form>
+        {{/hasmodules}}
+    </div>
+    {{^watchenabled}}
+    <p class="alert alert-info">{{#str}} updateswatchoff, local_oercourses {{/str}}</p>
+    {{/watchenabled}}
+    {{#hasmodules}}
+    <div class="table-responsive">
+        <table class="table generaltable align-middle">
+            <caption class="visually-hidden">{{#str}} courseupdates, local_oercourses {{/str}}</caption>
+            <thead>
+                <tr>
+                    <th scope="col">{{#str}} module, local_oercourses {{/str}}</th>
+                    <th scope="col">{{#str}} source, local_oercourses {{/str}}</th>
+                    <th scope="col">{{#str}} updatesgenerated, local_oercourses {{/str}}</th>
+                    <th scope="col">{{#str}} status, local_oercourses {{/str}}</th>
+                    <th scope="col"><span class="visually-hidden">{{#str}} actions, local_oercourses {{/str}}</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#modules}}
+                <tr>
+                    <td>
+                        {{#url}}<a href="{{url}}">{{name}}</a>{{/url}}{{^url}}{{name}}{{/url}}
+                        {{#hidden}}<span class="badge text-bg-secondary ms-1">{{#str}} hiddenfromstudents {{/str}}</span>{{/hidden}}
+                        <div class="small text-body-secondary">{{section}}</div>
+                    </td>
+                    <td>{{source}}<div class="small text-body-secondary"><code>{{filepath}}</code></div></td>
+                    <td><code>{{commit}}</code></td>
+                    <td>
+                        {{#current}}<span class="badge text-bg-success">{{#str}} syncstatuscurrent, local_oercourses {{/str}}</span>{{/current}}
+                        {{#outdated}}<span class="badge text-bg-warning">{{#str}} syncstatusoutdated, local_oercourses {{/str}}</span>
+                            <div class="small text-body-secondary">{{#str}} updateslatest, local_oercourses, {{latest}} {{/str}}</div>{{/outdated}}
+                        {{#removed}}<span class="badge text-bg-danger">{{#str}} syncstatusremoved, local_oercourses {{/str}}</span>{{/removed}}
+                        {{#modified}}<div class="small">{{#str}} updatesmodified, local_oercourses {{/str}}</div>{{/modified}}
+                    </td>
+                    <td class="text-end">
+                        <div class="d-flex flex-wrap justify-content-end gap-1">
+                            {{#compareurl}}<a class="btn btn-link btn-sm" href="{{compareurl}}" target="_blank" rel="noopener">{{#str}} updatescompare, local_oercourses {{/str}}</a>{{/compareurl}}
+                            {{#updateurl}}
+                            <form method="post" action="{{updateurl}}">
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    {{#modified}}{{#str}} updatesaddcopy, local_oercourses {{/str}}{{/modified}}
+                                    {{^modified}}{{#str}} updatesapply, local_oercourses {{/str}}{{/modified}}
+                                    <span class="visually-hidden">{{name}}</span>
+                                </button>
+                            </form>
+                            {{/updateurl}}
+                            {{#dismissurl}}
+                            <form method="post" action="{{dismissurl}}">
+                                <button type="submit" class="btn btn-outline-secondary btn-sm">{{#str}} updateskeep, local_oercourses {{/str}}<span class="visually-hidden"> {{name}}</span></button>
+                            </form>
+                            {{/dismissurl}}
+                        </div>
+                    </td>
+                </tr>
+                {{/modules}}
+            </tbody>
+        </table>
+    </div>
+    {{/hasmodules}}
+    {{^hasmodules}}
+    <p class="text-body-secondary">{{#str}} updatesempty, local_oercourses {{/str}}</p>
+    {{/hasmodules}}
+</div>
