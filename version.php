@@ -30,4 +30,4 @@ $plugin->version = 2026121700;
 $plugin->requires = 2024100700;
 $plugin->supported = [405, 503];
 $plugin->maturity = MATURITY_ALPHA;
-$plugin->release = '0.4.1 (smarter search, indexing on install, builder shortcuts)';
+$plugin->release = '0.4.1 (Smarter search, indexing on install, builder shortcuts)';
