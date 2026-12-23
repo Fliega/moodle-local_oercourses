@@ -17,13 +17,17 @@
  * In-browser Python runner for code cells of generated Books, using Pyodide (WebAssembly).
  *
  * Pyodide is loaded only when a student presses Run for the first time. Cells on one page share one interpreter,
- * like a notebook. Code that needs frameworks Pyodide cannot provide gets a pointer to Colab instead of a Run button.
+ * like a notebook. The code comes from repositories and students, so it runs in a sandboxed frame with an origin of its
+ * own: it cannot reach the page, the session or the site. The frame only sends back text and PNG data, which this
+ * module checks and shows. Code that needs frameworks Pyodide cannot provide gets a pointer to Colab instead of a Run button.
  *
  * @module     local_oercourses/runner
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+/* eslint-disable max-len */
 
 import {getStrings} from 'core/str';
 import Notification from 'core/notification';
@@ -34,33 +38,100 @@ const UNSUPPORTED = /^\s*(?:import|from)\s+(torch|tensorflow|jax|flax|optax|tran
 const SHELL = /^\s*(!|%(?!matplotlib|config))/m;
 const MAGIC = /^\s*%(matplotlib|config)\b.*$/gm;
 
-let pyodidePromise = null;
+const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
+const MAXFIGURES = 50;
+
+/**
+ * Page of the sandboxed frame. It loads Pyodide on the first request and runs the requests one after the other.
+ */
+const FRAME = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>
+(() => {
+    let loading = null;
+    let queue = Promise.resolve();
+    const load = (baseUrl) => {
+        loading = loading || new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = baseUrl + 'pyodide.js';
+            script.onload = () => window.loadPyodide({indexURL: baseUrl}).then(resolve, reject);
+            script.onerror = () => reject(new Error('pyodide.js'));
+            document.head.appendChild(script);
+        }).catch((error) => {
+            loading = null;
+            throw error;
+        });
+        return loading;
+    };
+    const run = async({id, code, baseUrl, figurecode}) => {
+        const send = (message) => window.parent.postMessage({id, ...message}, '*');
+        const lines = [];
+        const answer = {type: 'result', failed: false, lines, result: null, figures: []};
+        let pyodide;
+        try {
+            pyodide = await load(baseUrl);
+        } catch (error) {
+            send({type: 'loadfailed'});
+            return;
+        }
+        send({type: 'loaded'});
+        try {
+            pyodide.setStdout({batched: (text) => lines.push(text)});
+            pyodide.setStderr({batched: (text) => lines.push(text)});
+            await pyodide.loadPackagesFromImports(code);
+            if (/matplotlib/.test(code)) {
+                await pyodide.runPythonAsync("import matplotlib; matplotlib.use('AGG')");
+            }
+            try {
+                const result = await pyodide.runPythonAsync(code);
+                if (result !== undefined && result !== null) {
+                    answer.result = String(result);
+                    if (result.destroy) {
+                        result.destroy();
+                    }
+                }
+            } catch (error) {
+                answer.failed = true;
+                lines.push(String(error.message || error));
+            }
+            const figures = await pyodide.runPythonAsync(figurecode);
+            answer.figures = figures.toJs();
+            figures.destroy();
+        } catch (error) {
+            answer.failed = true;
+            lines.push(String(error.message || error));
+        }
+        send(answer);
+    };
+    window.addEventListener('message', (event) => {
+        if (event.source === window.parent) {
+            queue = queue.then(() => run(event.data));
+        }
+    });
+})();
+</script></body></html>`;
+
+let framePromise = null;
+let pythonLoaded = false;
+let lastRequest = 0;
 let strings = null;
 
 /**
- * Loads Pyodide once.
+ * Adds the sandboxed frame once. Without allow-same-origin it has an opaque origin.
  *
- * @param {string} baseUrl Folder that holds pyodide.js and the packages
- * @returns {Promise<object>}
+ * @returns {Promise<HTMLIFrameElement>}
  */
-const loadPyodideOnce = (baseUrl) => {
-    if (pyodidePromise) {
-        return pyodidePromise;
-    }
-    pyodidePromise = new Promise((resolve, reject) => {
-        const script = document.createElement('script');
-        script.src = baseUrl + 'pyodide.js';
-        script.onload = () => {
-            // The global comes from the script just loaded.
-            window.loadPyodide({indexURL: baseUrl}).then(resolve).catch(reject);
-        };
-        script.onerror = () => reject(new Error(strings.loadfailed));
-        document.head.appendChild(script);
-    }).catch((error) => {
-        pyodidePromise = null;
-        throw error;
+const getFrame = () => {
+    framePromise = framePromise || new Promise((resolve) => {
+        const frame = document.createElement('iframe');
+        frame.setAttribute('sandbox', 'allow-scripts');
+        frame.setAttribute('aria-hidden', 'true');
+        frame.referrerPolicy = 'no-referrer';
+        frame.tabIndex = -1;
+        frame.hidden = true;
+        frame.addEventListener('load', () => resolve(frame), {once: true});
+        frame.srcdoc = FRAME;
+        document.body.appendChild(frame);
     });
-    return pyodidePromise;
+    return framePromise;
 };
 
 /**
@@ -81,6 +152,74 @@ _oerc_figs
 `;
 
 /**
+ * Runs code in the frame.
+ *
+ * @param {string} code Python code
+ * @param {string} baseUrl Pyodide folder
+ * @param {Function} onLoaded Called when Python is ready and the code starts
+ * @returns {Promise<object|null>} Message with the result, or null when Python could not be loaded
+ */
+const execute = async(code, baseUrl, onLoaded) => {
+    const frame = await getFrame();
+    const id = ++lastRequest;
+    return new Promise((resolve) => {
+        const listener = (event) => {
+            // The origin of the frame is opaque ("null"), so the sender is checked by its window.
+            if (event.source !== frame.contentWindow || !event.data || event.data.id !== id) {
+                return;
+            }
+            if (event.data.type === 'loaded') {
+                onLoaded();
+                return;
+            }
+            window.removeEventListener('message', listener);
+            resolve(event.data.type === 'result' ? event.data : null);
+        };
+        window.addEventListener('message', listener);
+        // An opaque origin cannot be named as the target. The message holds nothing but the code to run.
+        frame.contentWindow.postMessage({id, code, baseUrl, figurecode: FIGURES}, '*');
+    });
+};
+
+/**
+ * Adds a block of plain text to the output of a cell.
+ *
+ * @param {HTMLElement} output Output element
+ * @param {string} text Text
+ * @param {boolean} failed Whether it reports an error
+ */
+const addText = (output, text, failed) => {
+    const pre = document.createElement('pre');
+    pre.className = failed ? 'local-oercourses-stderr' : 'local-oercourses-stdout';
+    pre.textContent = text;
+    output.appendChild(pre);
+};
+
+/**
+ * Shows a result. The frame is not trusted: everything is shown as text or as a PNG image.
+ *
+ * @param {HTMLElement} output Output element
+ * @param {object} data Message from the frame
+ */
+const showResult = (output, data) => {
+    const lines = Array.isArray(data.lines) ? data.lines : [];
+    if (lines.length) {
+        addText(output, lines.map(String).join('\n'), !!data.failed);
+    }
+    if (!data.failed && typeof data.result === 'string') {
+        addText(output, data.result, false);
+    }
+    const figures = Array.isArray(data.figures) ? data.figures : [];
+    figures.slice(0, MAXFIGURES).filter((figure) => typeof figure === 'string' && BASE64.test(figure)).forEach((figure) => {
+        const img = document.createElement('img');
+        img.src = 'data:image/png;base64,' + figure;
+        img.alt = strings.figure;
+        img.className = 'img-fluid';
+        output.appendChild(img);
+    });
+};
+
+/**
  * Runs the code of a cell and shows the result.
  *
  * @param {HTMLElement} cell Cell
@@ -97,50 +236,17 @@ const run = async(cell, baseUrl) => {
     const code = source.replace(MAGIC, '');
     button.disabled = true;
     output.replaceChildren();
-    status.textContent = pyodidePromise ? strings.running : strings.loading;
+    status.textContent = pythonLoaded ? strings.running : strings.loading;
     try {
-        const pyodide = await loadPyodideOnce(baseUrl);
-        status.textContent = strings.running;
-        const lines = [];
-        pyodide.setStdout({batched: (text) => lines.push(text)});
-        pyodide.setStderr({batched: (text) => lines.push(text)});
-        await pyodide.loadPackagesFromImports(code);
-        if (/matplotlib/.test(code)) {
-            await pyodide.runPythonAsync("import matplotlib\nmatplotlib.use('AGG')");
+        const data = await execute(code, baseUrl, () => {
+            pythonLoaded = true;
+            status.textContent = strings.running;
+        });
+        if (!data) {
+            throw new Error(strings.loadfailed);
         }
-        let result;
-        let failed = false;
-        try {
-            result = await pyodide.runPythonAsync(code);
-        } catch (error) {
-            failed = true;
-            lines.push(String(error.message || error));
-        }
-        if (lines.length) {
-            const pre = document.createElement('pre');
-            pre.className = failed ? 'local-oercourses-stderr' : 'local-oercourses-stdout';
-            pre.textContent = lines.join('\n');
-            output.appendChild(pre);
-        }
-        if (!failed && result !== undefined && result !== null) {
-            const pre = document.createElement('pre');
-            pre.className = 'local-oercourses-stdout';
-            pre.textContent = String(result);
-            output.appendChild(pre);
-            if (result.destroy) {
-                result.destroy();
-            }
-        }
-        const figures = await pyodide.runPythonAsync(FIGURES);
-        for (const data of figures.toJs()) {
-            const img = document.createElement('img');
-            img.src = 'data:image/png;base64,' + data;
-            img.alt = strings.figure;
-            img.className = 'img-fluid';
-            output.appendChild(img);
-        }
-        figures.destroy();
-        status.textContent = failed ? strings.failed : strings.done;
+        showResult(output, data);
+        status.textContent = data.failed ? strings.failed : strings.done;
     } catch (error) {
         status.textContent = strings.failed;
         Notification.exception(error);

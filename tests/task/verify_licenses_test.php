@@ -24,6 +24,8 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->libdir . '/filelib.php');
 
+#[CoversClass(verify_licenses::class)]
+#[CoversClass(verify_source_license::class)]
 /**
  * Tests for the licence tasks.
  *
@@ -34,8 +36,6 @@ require_once($CFG->libdir . '/filelib.php');
  * @covers     \\local_oercourses\\task\\verify_licenses
  * @covers     \\local_oercourses\\task\\verify_source_license
  */
-#[CoversClass(verify_licenses::class)]
-#[CoversClass(verify_source_license::class)]
 final class verify_licenses_test extends \advanced_testcase {
     /**
      * Removes the seeded catalogue so only test sources are checked.

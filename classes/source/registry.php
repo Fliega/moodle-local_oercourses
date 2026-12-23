@@ -132,6 +132,28 @@ final class registry {
     }
 
     /**
+     * Whether content may be taken from a source: it is enabled and its licence is approved.
+     *
+     * @param \stdClass $source Source record
+     * @return bool
+     */
+    public static function is_usable(\stdClass $source): bool {
+        return !empty($source->enabled) && $source->licensestatus === license_gatekeeper::STATUS_APPROVED;
+    }
+
+    /**
+     * Stops when no content may be taken from a source.
+     *
+     * @param \stdClass $source Source record
+     * @throws \moodle_exception When the source is disabled or its licence is not approved
+     */
+    public static function require_usable(\stdClass $source): void {
+        if (!self::is_usable($source)) {
+            throw new \moodle_exception('errorsourceunavailable', 'local_oercourses', '', s($source->name));
+        }
+    }
+
+    /**
      * Counts sources per licence status, for the registry summary.
      *
      * @return array{total: int, enabled: int, approved: int, review: int, blocked: int, pending: int}

@@ -52,7 +52,8 @@ teachers to review.
   stored as Moodle files with licence and author (`@@PLUGINFILE@@`), links between files turned into links between
   Books, attribution on every chapter, and Colab and download links for notebooks.
 - **Accessibility fixes**: heading levels without gaps and alt text from captions, titles or file names.
-- **In-browser Python**: code cells get Run and Edit buttons that use Pyodide (WebAssembly). Code that needs heavy
+- **In-browser Python**: code cells get Run and Edit buttons that use Pyodide (WebAssembly) in an isolated frame
+  without access to the Moodle page or session. Code that needs heavy
   frameworks or a GPU shows a Colab link instead.
 
 **Assessment and sequencing**
@@ -63,7 +64,8 @@ teachers to review.
 - **Course glossary** with the terms of all modules.
 - **H5P flashcards** (Dialog Cards) when the content type is installed on the site.
 - **nbgrader assignments**: notebooks with solution markers become an assignment with the starter notebook, a
-  rubric and a hidden solution file. Students never see the solutions, in the Book either.
+  rubric and a hidden solution file. The Book shows the starter version without links to the
+  original notebook. The upstream file with the solutions stays public on GitHub, and the attribution links to it.
 - **Completion chain**: Books complete on view, quizzes on pass, assignments on submission; each section opens once
   the previous one is complete.
 
@@ -120,7 +122,8 @@ Every action fires a Moodle event. Work done by cron is logged as automatic and 
 - Cron, for indexing, course building and upstream checks.
 - Optional: the H5P Dialog Cards content type for flashcards; enabled competencies for the competency mapping; an AI
   provider with text generation for the enrichment.
-- The Python runner loads Pyodide from jsDelivr by default. Set *Pyodide URL* to a local copy for closed networks.
+- The Python runner loads Pyodide from jsDelivr by default. Set *Pyodide URL* to a local copy for closed networks. The
+  server with the copy must send `Access-Control-Allow-Origin: *`, because the code runs in an isolated frame.
 
 ## Installation
 
@@ -192,6 +195,14 @@ Generated modules keep their upstream file, commit and content hash. This mappin
 repository URL and branch) and is restored when the target site has the same source in its registry, so the restored
 course is watched for upstream changes too. The registry and the generation audit trail are site-level data and are
 not part of course backups.
+
+## Security
+
+- HTML from repositories is cleaned before it is stored in Books, questions and glossary entries. Markup that Moodle
+  does not allow, such as scripts and embedded frames, is removed.
+- Only images (PNG, JPEG, GIF, SVG, WebP) are copied from repositories, at most 500 MB per course.
+- Disabling a source, or losing its licence approval, also stops waiting course requests and offered updates.
+- Each user can have five course requests waiting at a time.
 
 ## Known limitations
 

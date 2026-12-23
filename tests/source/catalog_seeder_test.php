@@ -18,6 +18,7 @@ namespace local_oercourses\source;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(catalog_seeder::class)]
 /**
  * Tests for the catalogue seeder.
  *
@@ -27,7 +28,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \\local_oercourses\\source\\catalog_seeder
  */
-#[CoversClass(catalog_seeder::class)]
 final class catalog_seeder_test extends \advanced_testcase {
     /**
      * The bundled catalogue is valid and every entry has a usable URL and a recognised licence.

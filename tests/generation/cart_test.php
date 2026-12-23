@@ -18,6 +18,7 @@ namespace local_oercourses\generation;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(cart::class)]
 /**
  * Tests for the course cart.
  *
@@ -27,7 +28,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oercourses\generation\cart
  */
-#[CoversClass(cart::class)]
 final class cart_test extends \advanced_testcase {
     /**
      * Adding, moving across sections, renaming and removing.

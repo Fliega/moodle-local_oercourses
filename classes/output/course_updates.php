@@ -76,6 +76,7 @@ class course_updates implements \renderable, \templatable {
                 $compare = 'https://github.com/' . rawurlencode($source->repoowner) . '/' . rawurlencode($source->reponame) .
                     '/compare/' . $row->commitsha . '...' . $row->latestsha;
             }
+            $canupdate = $outdated && $source && registry::is_usable($source);
             $modules[] = [
                 'name' => $cm->get_formatted_name(),
                 'url' => $cm->url ? $cm->url->out(false) : null,
@@ -90,7 +91,7 @@ class course_updates implements \renderable, \templatable {
                 'removed' => $removed,
                 'modified' => $modified,
                 'compareurl' => $compare,
-                'updateurl' => $outdated ? (new \moodle_url($baseurl, ['action' => 'update', 'sync' => $row->id]))->out(false)
+                'updateurl' => $canupdate ? (new \moodle_url($baseurl, ['action' => 'update', 'sync' => $row->id]))->out(false)
                     : null,
                 'dismissurl' => ($outdated || $removed)
                     ? (new \moodle_url($baseurl, ['action' => 'dismiss', 'sync' => $row->id]))->out(false) : null,

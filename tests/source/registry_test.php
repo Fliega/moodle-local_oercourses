@@ -26,6 +26,7 @@ use local_oercourses\task\verify_source_license;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+#[CoversClass(registry::class)]
 /**
  * Tests for the source registry.
  *
@@ -35,7 +36,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \\local_oercourses\\source\\registry
  */
-#[CoversClass(registry::class)]
 final class registry_test extends \advanced_testcase {
     /**
      * Repository URLs and the expected parse result.

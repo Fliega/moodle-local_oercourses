@@ -50,6 +50,9 @@ class course_assembler {
     /** @var github_client Client. */
     private github_client $client;
 
+    /** @var book_builder Builds the Books of one request, so its limit on images counts for the whole course. */
+    private book_builder $books;
+
     /** @var array<int, callable> Extra builders run after each Book, see {@see self::add_extension()}. */
     private array $extensions = [];
 
@@ -63,6 +66,7 @@ class course_assembler {
      */
     public function __construct(?github_client $client = null) {
         $this->client = $client ?? new github_client();
+        $this->books = new book_builder($this->client);
     }
 
     /**
@@ -113,7 +117,7 @@ class course_assembler {
             $placeholders = [];
             foreach ($manifest['sections'] as $section) {
                 foreach ($section['items'] as $item) {
-                    $placeholders[$item['sourceid'] . ':' . $item['filepath']] = 'local-oercourses-module:' .
+                    $placeholders[$item['sourceid'] . ':' . $item['filepath']] = '#local-oercourses-module-' .
                         sha1($item['sourceid'] . ':' . $item['filepath']);
                 }
             }
@@ -258,6 +262,8 @@ class course_assembler {
         global $DB;
 
         $source = registry::get((int)$item['sourceid']);
+        // The source may have been disabled or blocked since the course was requested.
+        registry::require_usable($source);
         $sha = (string)$item['commitsha'];
         $path = (string)$item['filepath'];
         ['document' => $document, 'split' => $split, 'content' => $content] = $this->load($source, $sha, $path);
@@ -271,7 +277,7 @@ class course_assembler {
             }
         }
 
-        $result = (new book_builder($this->client))->build($course, $section, $document, $source, $sha, $path, $modules);
+        $result = $this->books->build($course, $section, $document, $source, $sha, $path, $modules);
         $now = time();
         $DB->insert_record(self::SYNC_TABLE, (object)[
             'courseid' => $course->id,
@@ -289,6 +295,9 @@ class course_assembler {
         ]);
 
         $warnings = $result['warnings'];
+        if ($split) {
+            $warnings[] = get_string('warningsolutionpublic', 'local_oercourses', s($document->title));
+        }
         $cm = get_coursemodule_from_id('book', $result['cmid'], $course->id, false, MUST_EXIST);
         $build = [
             'course' => $course,
@@ -342,6 +351,7 @@ class course_assembler {
         if (str_ends_with(strtolower($path), '.ipynb') && nbgrader_splitter::is_assignment($content)) {
             $split = nbgrader_splitter::split(fix_utf8($content));
             $document = $this->parse($path, $split['starter']);
+            $document->assignment = true;
         } else {
             $document = $this->parse($path, $content);
         }
@@ -388,7 +398,7 @@ class course_assembler {
         $chapters = $DB->get_recordset_select('book_chapters', "bookid $insql", $params, '', 'id, bookid, content');
         $changed = [];
         foreach ($chapters as $chapter) {
-            if (!str_contains($chapter->content, 'local-oercourses-module:')) {
+            if (!str_contains($chapter->content, '#local-oercourses-module-')) {
                 continue;
             }
             $DB->set_field('book_chapters', 'content', strtr($chapter->content, $map), ['id' => $chapter->id]);

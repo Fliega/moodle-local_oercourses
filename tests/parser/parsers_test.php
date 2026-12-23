@@ -18,6 +18,12 @@ namespace local_oercourses\parser;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(notebook_parser::class)]
+#[CoversClass(markdown_parser::class)]
+#[CoversClass(markdown_renderer::class)]
+#[CoversClass(splitter::class)]
+#[CoversClass(code_analyzer::class)]
+#[CoversClass(accessibility_fixer::class)]
 /**
  * Tests for the notebook and Markdown parsers and their helpers.
  *
@@ -32,12 +38,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @covers     \local_oercourses\parser\code_analyzer
  * @covers     \local_oercourses\parser\accessibility_fixer
  */
-#[CoversClass(notebook_parser::class)]
-#[CoversClass(markdown_parser::class)]
-#[CoversClass(markdown_renderer::class)]
-#[CoversClass(splitter::class)]
-#[CoversClass(code_analyzer::class)]
-#[CoversClass(accessibility_fixer::class)]
 final class parsers_test extends \advanced_testcase {
     /**
      * A notebook becomes chapters at its second-level headings, with code, outputs and images.

@@ -45,6 +45,9 @@ class job_manager {
     /** @var string Stopped with an error. */
     public const STATUS_FAILED = 'failed';
 
+    /** @var int Most courses one user may have waiting or running at a time. */
+    public const MAX_OPEN_JOBS = 5;
+
     /**
      * Checks a request and returns the problems found, keyed by form field.
      *
@@ -54,7 +57,7 @@ class job_manager {
      * @return array{errors: array<string, string>, items: array<int, \stdClass>, license: array, needsdisclaimer: bool}
      */
     public static function check(array $cart, array $course, bool $disclaimer): array {
-        global $DB;
+        global $DB, $USER;
         $errors = [];
         $ids = cart::item_ids($cart);
         $items = catalogue::get_usable($ids);
@@ -62,6 +65,10 @@ class job_manager {
             $errors['cart'] = get_string('errorcartempty', 'local_oercourses');
         } else if (count($items) !== count($ids)) {
             $errors['cart'] = get_string('errorcartunavailable', 'local_oercourses');
+        }
+
+        if (self::open_jobs((int)$USER->id) >= self::MAX_OPEN_JOBS) {
+            $errors['jobs'] = get_string('errortoomanyjobs', 'local_oercourses', self::MAX_OPEN_JOBS);
         }
 
         $fullname = trim((string)($course['fullname'] ?? ''));
@@ -94,6 +101,21 @@ class job_manager {
             $errors['disclaimer'] = get_string('errordisclaimer', 'local_oercourses');
         }
         return ['errors' => $errors, 'items' => $items, 'license' => $license, 'needsdisclaimer' => $needsdisclaimer];
+    }
+
+    /**
+     * Counts the requests of a user that wait or run. Those without progress for a day count as abandoned.
+     *
+     * @param int $userid User
+     * @return int
+     */
+    private static function open_jobs(int $userid): int {
+        global $DB;
+        return $DB->count_records_select(
+            self::TABLE,
+            'userid = :userid AND status IN (:queued, :running) AND timemodified > :since',
+            ['userid' => $userid, 'queued' => self::STATUS_QUEUED, 'running' => self::STATUS_RUNNING, 'since' => time() - DAYSECS]
+        );
     }
 
     /**

@@ -30,6 +30,10 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/../fixtures/fake_github_client.php');
 
+#[CoversClass(upstream_watcher::class)]
+#[CoversClass(module_updater::class)]
+#[CoversClass(\local_oercourses\output\course_updates::class)]
+#[CoversClass(\local_oercourses\task\check_upstream::class)]
 /**
  * Tests for the upstream diff watcher and the module updates.
  *
@@ -42,10 +46,6 @@ require_once(__DIR__ . '/../fixtures/fake_github_client.php');
  * @covers     \local_oercourses\output\course_updates
  * @covers     \local_oercourses\task\check_upstream
  */
-#[CoversClass(upstream_watcher::class)]
-#[CoversClass(module_updater::class)]
-#[CoversClass(\local_oercourses\output\course_updates::class)]
-#[CoversClass(\local_oercourses\task\check_upstream::class)]
 final class upstream_test extends \advanced_testcase {
     /** @var fake_github_client Client. */
     private fake_github_client $client;
@@ -192,6 +192,36 @@ final class upstream_test extends \advanced_testcase {
 
         $this->expectException(\moodle_exception::class);
         (new module_updater($this->client))->update((int)$copy->id);
+    }
+
+    /**
+     * Updates found before a source was disabled are not offered and cannot be applied.
+     */
+    public function test_disabled_source(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        [$course] = $this->build_course();
+        $this->client->commit = str_repeat('b', 40);
+        $this->client->files['kurs/a.md'] = "# Kapitel A\n\n## Einleitung\n\nZweite Fassung.";
+        $this->redirectMessages();
+        (new upstream_watcher($this->client))->check();
+        $row = $this->row('kurs/a.md');
+        $this->assertSame(upstream_watcher::STATUS_OUTDATED, $row->status);
+        $DB->set_field(\local_oercourses\source\registry::TABLE, 'enabled', 0, ['id' => $row->sourceid]);
+
+        $data = (new \local_oercourses\output\course_updates($course))->export_for_template(
+            $GLOBALS['PAGE']->get_renderer('core')
+        );
+        $this->assertSame([], array_filter(array_column($data['modules'], 'updateurl')));
+
+        try {
+            (new module_updater($this->client))->update((int)$row->id);
+            $this->fail('An update from a disabled source was applied.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('errorsourceunavailable', $e->errorcode);
+        }
+        $this->assertSame($row->commitsha, $this->row('kurs/a.md')->commitsha);
     }
 
     /**

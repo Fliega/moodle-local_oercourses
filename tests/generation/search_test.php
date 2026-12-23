@@ -18,6 +18,8 @@ namespace local_oercourses\generation;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(search_query::class)]
+#[CoversClass(catalogue::class)]
 /**
  * Tests for the module search: query parsing, matching across fields, ranking and the fallback to any word.
  *
@@ -28,8 +30,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @covers     \local_oercourses\generation\search_query
  * @covers     \local_oercourses\generation\catalogue
  */
-#[CoversClass(search_query::class)]
-#[CoversClass(catalogue::class)]
 final class search_test extends \advanced_testcase {
     /**
      * Phrases, stop words, synonyms, translations, spellings and plurals.

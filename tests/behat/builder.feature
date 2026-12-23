@@ -75,6 +75,28 @@ Feature: Build a course from OER modules and keep it up to date
     And I should see "The module was kept as it is."
     And I should see "Up to date" in the "Varianz" "table_row"
 
+  @javascript
+  Scenario: Python code of a Book runs without access to the page
+    Given the OER Python runner uses the test interpreter
+    And the following "courses" exist:
+      | fullname                 | shortname | category |
+      | Grundlagen der Statistik | GS1       | INF      |
+    And the following "course enrolments" exist:
+      | user | course | role           |
+      | lena | GS1    | editingteacher |
+    And the following "activities" exist:
+      | activity | name    | course | idnumber |
+      | book     | Varianz | GS1    | book1    |
+    And the following "mod_book > chapters" exist:
+      | book    | title | contentformat | content |
+      | Varianz | Code  | 1 | <div class="local-oercourses-cell local-oercourses-lang-python"><pre class="local-oercourses-code"><code>import js</code></pre></div> |
+    And the following "local_oercourses > syncs" exist:
+      | course | activity | source          | filepath              |
+      | GS1    | book1    | Statistik offen | kapitel/02_varianz.md |
+    When I am on the "book1" "book activity" page logged in as "lena"
+    And I press "Run"
+    Then I should see "page blocked, cookies blocked"
+
   Scenario: Teachers add a repository only when the site allows it
     Given the following "permission overrides" exist:
       | capability                      | permission | role          | contextlevel | reference |

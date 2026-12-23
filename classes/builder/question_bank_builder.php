@@ -115,7 +115,7 @@ class question_bank_builder {
             }
             $subs = '';
             foreach ($group as $term) {
-                $subs .= '<subquestion format="html"><text>' . self::cdata(markdown_renderer::to_html($term['definition'])) .
+                $subs .= '<subquestion format="html"><text>' . self::cdata(markdown_renderer::to_safe_html($term['definition'])) .
                     '</text><answer><text>' . s(\core_text::substr($term['term'], 0, 60)) . '</text></answer></subquestion>';
             }
             $questions[] = '<question type="match"><name><text>' . s(get_string('qtermsname', 'local_oercourses', $i + 1)) .
@@ -128,7 +128,7 @@ class question_bank_builder {
 
         foreach ($exercises as $i => $exercise) {
             $questions[] = '<question type="essay"><name><text>' . s(get_string('qexercisename', 'local_oercourses', $i + 1)) .
-                '</text></name><questiontext format="html"><text>' . self::cdata(markdown_renderer::to_html($exercise)) .
+                '</text></name><questiontext format="html"><text>' . self::cdata(markdown_renderer::to_safe_html($exercise)) .
                 '</text></questiontext><generalfeedback format="html"><text>' . self::cdata($footer) .
                 '</text></generalfeedback><defaultgrade>1</defaultgrade><penalty>0</penalty><hidden>0</hidden>' .
                 '<responseformat>editor</responseformat><responserequired>1</responserequired>' .

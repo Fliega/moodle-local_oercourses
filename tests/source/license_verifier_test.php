@@ -24,6 +24,8 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->libdir . '/filelib.php');
 
+#[CoversClass(license_verifier::class)]
+#[CoversClass(github_client::class)]
 /**
  * Tests for the licence verifier and the GitHub client, with mocked HTTP responses.
  *
@@ -34,8 +36,6 @@ require_once($CFG->libdir . '/filelib.php');
  * @covers     \\local_oercourses\\source\\license_verifier
  * @covers     \\local_oercourses\\source\\github_client
  */
-#[CoversClass(license_verifier::class)]
-#[CoversClass(github_client::class)]
 final class license_verifier_test extends \advanced_testcase {
     /**
      * Queues mocked responses in request order (the curl mock pops from the end).
@@ -214,5 +214,29 @@ final class license_verifier_test extends \advanced_testcase {
 
         $this->expectException(\moodle_exception::class);
         (new license_verifier())->scan('https://gitlab.com/james-carter/missing');
+    }
+
+    /**
+     * A private repository the site's token can read is reported like one that does not exist.
+     */
+    public function test_scan_private_repository(): void {
+        $this->resetAfterTest();
+        $this->mock(['name' => 'secret', 'private' => true, 'default_branch' => 'main']);
+        try {
+            (new license_verifier())->scan('https://github.com/example-org/secret');
+            $this->fail('A private repository was accepted.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('errorrepositorynotfound', $e->errorcode);
+        }
+    }
+
+    /**
+     * Downloads stop when they exceed the limit, also when the server does not announce the size.
+     */
+    public function test_size_guard(): void {
+        $guard = github_client::size_guard(100);
+        $this->assertSame(0, $guard(null, 0, 100));
+        $this->assertSame(1, $guard(null, 0, 101));
+        $this->assertSame(1, $guard(null, 101, 0));
     }
 }

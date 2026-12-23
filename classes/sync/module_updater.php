@@ -89,6 +89,7 @@ class module_updater {
             throw new \moodle_exception('errornoupdate', 'local_oercourses');
         }
         $source = registry::get($row->sourceid);
+        registry::require_usable($source);
         $assembler = new course_assembler($this->client);
         $document = $assembler->load($source, $row->latestsha, $row->filepath)['document'];
         $modules = self::module_urls($row->courseid, $row->sourceid);

@@ -20,6 +20,8 @@ use local_oercourses\event\custom_repository_imported;
 use local_oercourses\source\registry;
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(custom_import::class)]
+#[CoversClass(custom_repository_imported::class)]
 /**
  * Tests for custom repositories added by teachers.
  *
@@ -30,8 +32,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @covers     \local_oercourses\generation\custom_import
  * @covers     \local_oercourses\event\custom_repository_imported
  */
-#[CoversClass(custom_import::class)]
-#[CoversClass(custom_repository_imported::class)]
 final class custom_import_test extends \advanced_testcase {
     /**
      * Queues the repository and licence responses of a scan.

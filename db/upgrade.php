@@ -103,5 +103,11 @@ function xmldb_local_oercourses_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026121700, 'local', 'oercourses');
     }
 
+    if ($oldversion < 2026122300) {
+        // Books and questions built before were stored without cleaning. A site can have many, so cron cleans them.
+        \core\task\manager::queue_adhoc_task(new \local_oercourses\task\clean_stored_content(), true);
+        upgrade_plugin_savepoint(true, 2026122300, 'local', 'oercourses');
+    }
+
     return true;
 }

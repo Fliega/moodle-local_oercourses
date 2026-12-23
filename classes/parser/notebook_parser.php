@@ -123,7 +123,7 @@ class notebook_parser {
             }
         }
         if (isset($data['text/html'])) {
-            // Tables from pandas and similar; cleaned with the rest of the chapter before it is stored.
+            // Tables from pandas and similar; the Book builder cleans the chapter before it is stored.
             return '<div class="local-oercourses-htmloutput">' . self::limit(self::text($data['text/html'])) . '</div>';
         }
         if (isset($data['text/latex'])) {

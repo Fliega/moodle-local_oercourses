@@ -19,6 +19,7 @@ namespace local_oercourses;
 use local_oercourses\event\policy_updated;
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(helper::class)]
 /**
  * Tests for the helper: governance policy and actor.
  *
@@ -28,7 +29,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oercourses\helper
  */
-#[CoversClass(helper::class)]
 final class helper_test extends \advanced_testcase {
     /**
      * Saving the policy changes only what differs, logs the change and fires one event.

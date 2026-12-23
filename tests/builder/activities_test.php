@@ -25,6 +25,13 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/../fixtures/fake_github_client.php');
 
+#[CoversClass(extensions::class)]
+#[CoversClass(question_bank_builder::class)]
+#[CoversClass(quiz_builder::class)]
+#[CoversClass(glossary_builder::class)]
+#[CoversClass(h5p_compiler::class)]
+#[CoversClass(assignment_builder::class)]
+#[CoversClass(completion_chainer::class)]
 /**
  * Tests for the activities built next to each Book: questions, quizzes, glossary, flashcards, assignments
  * and the completion chain.
@@ -41,13 +48,6 @@ require_once(__DIR__ . '/../fixtures/fake_github_client.php');
  * @covers     \local_oercourses\builder\assignment_builder
  * @covers     \local_oercourses\builder\completion_chainer
  */
-#[CoversClass(extensions::class)]
-#[CoversClass(question_bank_builder::class)]
-#[CoversClass(quiz_builder::class)]
-#[CoversClass(glossary_builder::class)]
-#[CoversClass(h5p_compiler::class)]
-#[CoversClass(assignment_builder::class)]
-#[CoversClass(completion_chainer::class)]
 final class activities_test extends \advanced_testcase {
     /**
      * Builds a course of three sections: terms, code outputs and an nbgrader notebook.
@@ -140,6 +140,12 @@ final class activities_test extends \advanced_testcase {
         $content = implode('', $DB->get_fieldset_select('book_chapters', 'content', 'bookid = ?', [$book->id]));
         $this->assertStringContainsString('NotImplementedError', $content);
         $this->assertStringNotContainsString('sum(values)', $content);
+        // No buttons that lead to the upstream notebook with the solutions, and a note for the teacher.
+        $this->assertStringNotContainsString('local-oercourses-notebooklinks', $content);
+        $this->assertStringContainsString(
+            get_string('warningsolutionpublic', 'local_oercourses', 'Übung: Mittelwert'),
+            (string)$job->message
+        );
 
         $assigns = array_values($modinfo->get_instances_of('assign'));
         $this->assertCount(1, $assigns);
@@ -168,6 +174,23 @@ final class activities_test extends \advanced_testcase {
         $this->assertEquals($section1book, $availability->c[0]->cm);
         $availability = json_decode($modinfo->get_section_info(3)->availability);
         $this->assertEquals($quizzes[0]->id, $availability->c[0]->cm);
+    }
+
+    /**
+     * Question texts from a repository are cleaned, because questions are shown without cleaning.
+     */
+    public function test_question_texts_are_cleaned(): void {
+        $terms = [
+            ['term' => 'Router', 'definition' => 'Forwards packets, [see](javascript:alert(1)).'],
+            ['term' => 'Switch', 'definition' => 'Forwards **frames**.'],
+            ['term' => 'Latenz', 'definition' => 'Delay.'],
+        ];
+        $exercises = ['Draw a topology <img src="x.png" onerror="alert(1)"> and label it.'];
+        $xml = question_bank_builder::build_xml($terms, [], $exercises, '<p>Source</p>')['xml'];
+        $this->assertStringNotContainsString('javascript:', $xml);
+        $this->assertStringNotContainsString('onerror', $xml);
+        $this->assertStringContainsString('<strong>frames</strong>', $xml);
+        $this->assertStringContainsString('Draw a topology', $xml);
     }
 
     /**

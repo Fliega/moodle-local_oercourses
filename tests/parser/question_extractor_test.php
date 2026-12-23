@@ -18,6 +18,8 @@ namespace local_oercourses\parser;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(question_extractor::class)]
+#[CoversClass(nbgrader_splitter::class)]
 /**
  * Tests for the question material extractor and the nbgrader splitter.
  *
@@ -28,8 +30,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @covers     \local_oercourses\parser\question_extractor
  * @covers     \local_oercourses\parser\nbgrader_splitter
  */
-#[CoversClass(question_extractor::class)]
-#[CoversClass(nbgrader_splitter::class)]
 final class question_extractor_test extends \basic_testcase {
     /**
      * Terms in both list and paragraph form, without duplicates.

@@ -24,6 +24,9 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/../fixtures/fake_github_client.php');
 
+#[CoversClass(indexer::class)]
+#[CoversClass(\local_oercourses\task\index_source::class)]
+#[CoversClass(\local_oercourses\task\index_sources::class)]
 /**
  * Tests for the module indexer.
  *
@@ -35,9 +38,6 @@ require_once(__DIR__ . '/../fixtures/fake_github_client.php');
  * @covers     \local_oercourses\task\index_source
  * @covers     \local_oercourses\task\index_sources
  */
-#[CoversClass(indexer::class)]
-#[CoversClass(\local_oercourses\task\index_source::class)]
-#[CoversClass(\local_oercourses\task\index_sources::class)]
 final class indexer_test extends \advanced_testcase {
     /**
      * Files of the fake repository.
@@ -73,10 +73,10 @@ final class indexer_test extends \advanced_testcase {
         $this->assertSame('indexed', $stats['status']);
         $this->assertSame(3, $stats['added']);
         $rows = $DB->get_records(indexer::TABLE, ['sourceid' => $source->id], 'filepath');
-        $this->assertSame(
-            ['README.md', 'lessons/01_statistik.md', 'lessons/02_regression.ipynb'],
-            array_values(array_column($rows, 'filepath'))
-        );
+        $paths = array_column($rows, 'filepath');
+        // Databases sort upper and lower case differently.
+        sort($paths, SORT_STRING);
+        $this->assertSame(['README.md', 'lessons/01_statistik.md', 'lessons/02_regression.ipynb'], $paths);
         $notebook = $DB->get_record(indexer::TABLE, ['sourceid' => $source->id, 'filepath' => 'lessons/02_regression.ipynb']);
         $this->assertSame('Lineare Regression', $notebook->moduletitle);
         $this->assertSame('ipynb', $notebook->filetype);

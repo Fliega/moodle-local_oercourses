@@ -83,7 +83,8 @@ class github_client {
      */
     public function fetch_repository(string $owner, string $repo): array {
         $data = $this->get_json($owner, $repo, '', []);
-        if ($data === null) {
+        // The site's token may reach private repositories. They are treated as missing, also in what the user is told.
+        if ($data === null || !empty($data['private'])) {
             return ['found' => false, 'name' => null, 'description' => null, 'defaultbranch' => null, 'archived' => false];
         }
         $text = fn(string $key): ?string => isset($data[$key]) && is_string($data[$key]) && $data[$key] !== ''
@@ -301,6 +302,7 @@ class github_client {
         $timeout = min(120, max(5, (int)get_config('local_oercourses', 'requesttimeout')));
         $curl = new \curl();
         $curl->setHeader($headers);
+        $guard = self::size_guard($maxbytes);
         $body = $curl->get($url, [], [
             'CURLOPT_TIMEOUT' => $timeout,
             'CURLOPT_CONNECTTIMEOUT' => min(10, $timeout),
@@ -309,7 +311,12 @@ class github_client {
             'CURLOPT_PROTOCOLS' => CURLPROTO_HTTPS,
             'CURLOPT_REDIR_PROTOCOLS' => CURLPROTO_HTTPS,
             'CURLOPT_MAXFILESIZE' => $maxbytes,
+            'CURLOPT_NOPROGRESS' => false,
+            'CURLOPT_PROGRESSFUNCTION' => $guard,
         ]);
+        if (in_array($curl->get_errno(), [CURLE_ABORTED_BY_CALLBACK, CURLE_FILESIZE_EXCEEDED], true)) {
+            throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'response too large');
+        }
         if ($curl->get_errno()) {
             throw new \moodle_exception('errorupstream', 'local_oercourses', '', $curl->error);
         }
@@ -318,6 +325,20 @@ class github_client {
         }
         $info = $curl->get_info();
         return [$body, (int)($info['http_code'] ?? 0)];
+    }
+
+    /**
+     * Progress callback that stops a download as soon as it exceeds the limit.
+     *
+     * Servers may leave out the length of a response, and then CURLOPT_MAXFILESIZE alone does not stop it.
+     *
+     * @param int $maxbytes Size limit
+     * @return \Closure Returns 1 to stop the transfer, 0 to go on
+     */
+    public static function size_guard(int $maxbytes): \Closure {
+        return static function ($curl, $expected, $received) use ($maxbytes): int {
+            return $expected > $maxbytes || $received > $maxbytes ? 1 : 0;
+        };
     }
 
     /**

@@ -20,6 +20,9 @@ use local_oercourses\ai\enrichment_service;
 use local_oercourses\parser\question_extractor;
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(competency_linker::class)]
+#[CoversClass(enrichment_service::class)]
+#[CoversClass(question_extractor::class)]
 /**
  * Tests for the competency mapper and the optional AI enrichment.
  *
@@ -31,9 +34,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @covers     \local_oercourses\ai\enrichment_service
  * @covers     \local_oercourses\parser\question_extractor
  */
-#[CoversClass(competency_linker::class)]
-#[CoversClass(enrichment_service::class)]
-#[CoversClass(question_extractor::class)]
 final class competency_ai_test extends \advanced_testcase {
     /**
      * Learning objectives under a heading or after an announcing sentence.
