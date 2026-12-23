@@ -87,7 +87,7 @@ class glossary_builder {
                 'glossaryid' => $glossary->id,
                 'userid' => $USER->id,
                 'concept' => \core_text::substr($term['term'], 0, 255),
-                'definition' => markdown_renderer::to_html($term['definition']) . $footer,
+                'definition' => markdown_renderer::to_safe_html($term['definition']) . $footer,
                 'definitionformat' => FORMAT_HTML,
                 'definitiontrust' => 0,
                 'attachment' => '',

@@ -40,6 +40,9 @@ class asset_localizer {
     /** @var int Most images stored per module. */
     public const MAX_ASSETS = 200;
 
+    /** @var int Most bytes of images copied for one course request; further images are linked. */
+    public const MAX_TOTAL_BYTES = 500 * 1024 * 1024;
+
     /** @var github_client Client. */
     private github_client $client;
 
@@ -61,6 +64,12 @@ class asset_localizer {
     /** @var int Images stored so far. */
     private int $count = 0;
 
+    /** @var int Bytes this localiser may store. */
+    private int $budget;
+
+    /** @var int Bytes stored so far, read by the Book builder. */
+    public int $bytes = 0;
+
     /** @var string[] Problems found, for the job report. */
     public array $warnings = [];
 
@@ -72,13 +81,22 @@ class asset_localizer {
      * @param string $sha Commit
      * @param string $path File path in the repository
      * @param array $modules Repository path => module URL, for files that are part of the course
+     * @param int $budget Bytes this localiser may store
      */
-    public function __construct(github_client $client, \stdClass $source, string $sha, string $path, array $modules = []) {
+    public function __construct(
+        github_client $client,
+        \stdClass $source,
+        string $sha,
+        string $path,
+        array $modules = [],
+        int $budget = self::MAX_TOTAL_BYTES
+    ) {
         $this->client = $client;
         $this->source = $source;
         $this->sha = $sha;
         $this->path = $path;
         $this->modules = $modules;
+        $this->budget = $budget;
     }
 
     /**
@@ -118,7 +136,7 @@ class asset_localizer {
         if (preg_match('~^(https?:)?//~i', $src) || str_starts_with($src, '@@PLUGINFILE@@')) {
             return $src;
         }
-        if ($this->count >= self::MAX_ASSETS) {
+        if ($this->count >= self::MAX_ASSETS || $this->bytes >= $this->budget) {
             $this->warnings[] = get_string('warningtoomanyimages', 'local_oercourses', s($this->path));
             return $this->fallback($src);
         }
@@ -131,6 +149,9 @@ class asset_localizer {
                     return '';
                 }
                 $filename = 'output-' . substr(sha1($content), 0, 12) . '.' . $extension;
+                if (!self::is_image($filename, $content)) {
+                    return '';
+                }
             } else {
                 $path = github_client::clean_path(dirname($this->path) . '/' . rawurldecode((string)strtok($src, '?#')));
                 if ($path === null) {
@@ -138,6 +159,9 @@ class asset_localizer {
                 }
                 if (isset($this->stored[$path])) {
                     return '@@PLUGINFILE@@/' . rawurlencode($this->stored[$path]);
+                }
+                if (!self::has_image_extension($path)) {
+                    return $this->refuse($src, $path);
                 }
                 $content = $this->client->fetch_raw(
                     $this->source->repoowner,
@@ -151,6 +175,9 @@ class asset_localizer {
                     return $this->fallback($src);
                 }
                 $filename = clean_filename(basename($path));
+                if (!self::is_image($filename, $content)) {
+                    return $this->refuse($src, $path);
+                }
                 $this->stored[$path] = $filename;
             }
         } catch (\moodle_exception $e) {
@@ -173,8 +200,53 @@ class asset_localizer {
                 'source' => \core_text::substr(attribution::blob_url($this->source, $this->sha, $this->path), 0, 1333),
             ], $content);
             $this->count++;
+            $this->bytes += strlen($content);
         }
         return '@@PLUGINFILE@@/' . rawurlencode($filename);
+    }
+
+    /**
+     * Leaves a file that is not an image on GitHub and notes it.
+     *
+     * @param string $src Address in the material
+     * @param string $path Path in the repository
+     * @return string New address
+     */
+    private function refuse(string $src, string $path): string {
+        $this->warnings[] = get_string('warningnotanimage', 'local_oercourses', s($path));
+        return $this->fallback($src);
+    }
+
+    /**
+     * Whether a file name has the extension of a supported image type.
+     *
+     * @param string $filename File name or path
+     * @return bool
+     */
+    private static function has_image_extension(string $filename): bool {
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        return $extension === 'jpeg' || in_array($extension, self::TYPES, true);
+    }
+
+    /**
+     * Whether a file is a supported image, by its name and its content.
+     *
+     * The files are served from this site, so nothing else may be stored: an HTML page would run its scripts here.
+     *
+     * @param string $filename File name
+     * @param string $content File content
+     * @return bool
+     */
+    public static function is_image(string $filename, string $content): bool {
+        if (!self::has_image_extension($filename)) {
+            return false;
+        }
+        if (strtolower(pathinfo($filename, PATHINFO_EXTENSION)) === 'svg') {
+            // Moodle always sends SVG files as a download when they are opened directly.
+            return stripos($content, '<svg') !== false;
+        }
+        $info = @getimagesizefromstring($content);
+        return $info !== false && isset(self::TYPES[$info['mime'] ?? '']);
     }
 
     /**

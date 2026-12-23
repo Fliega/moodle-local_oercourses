@@ -140,6 +140,12 @@ final class activities_test extends \advanced_testcase {
         $content = implode('', $DB->get_fieldset_select('book_chapters', 'content', 'bookid = ?', [$book->id]));
         $this->assertStringContainsString('NotImplementedError', $content);
         $this->assertStringNotContainsString('sum(values)', $content);
+        // No buttons that lead to the upstream notebook with the solutions, and a note for the teacher.
+        $this->assertStringNotContainsString('local-oercourses-notebooklinks', $content);
+        $this->assertStringContainsString(
+            get_string('warningsolutionpublic', 'local_oercourses', 'Übung: Mittelwert'),
+            (string)$job->message
+        );
 
         $assigns = array_values($modinfo->get_instances_of('assign'));
         $this->assertCount(1, $assigns);
@@ -168,6 +174,23 @@ final class activities_test extends \advanced_testcase {
         $this->assertEquals($section1book, $availability->c[0]->cm);
         $availability = json_decode($modinfo->get_section_info(3)->availability);
         $this->assertEquals($quizzes[0]->id, $availability->c[0]->cm);
+    }
+
+    /**
+     * Question texts from a repository are cleaned, because questions are shown without cleaning.
+     */
+    public function test_question_texts_are_cleaned(): void {
+        $terms = [
+            ['term' => 'Router', 'definition' => 'Forwards packets, [see](javascript:alert(1)).'],
+            ['term' => 'Switch', 'definition' => 'Forwards **frames**.'],
+            ['term' => 'Latenz', 'definition' => 'Delay.'],
+        ];
+        $exercises = ['Draw a topology <img src="x.png" onerror="alert(1)"> and label it.'];
+        $xml = question_bank_builder::build_xml($terms, [], $exercises, '<p>Source</p>')['xml'];
+        $this->assertStringNotContainsString('javascript:', $xml);
+        $this->assertStringNotContainsString('onerror', $xml);
+        $this->assertStringContainsString('<strong>frames</strong>', $xml);
+        $this->assertStringContainsString('Draw a topology', $xml);
     }
 
     /**

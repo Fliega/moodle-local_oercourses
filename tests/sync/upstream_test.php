@@ -195,6 +195,36 @@ final class upstream_test extends \advanced_testcase {
     }
 
     /**
+     * Updates found before a source was disabled are not offered and cannot be applied.
+     */
+    public function test_disabled_source(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        [$course] = $this->build_course();
+        $this->client->commit = str_repeat('b', 40);
+        $this->client->files['kurs/a.md'] = "# Kapitel A\n\n## Einleitung\n\nZweite Fassung.";
+        $this->redirectMessages();
+        (new upstream_watcher($this->client))->check();
+        $row = $this->row('kurs/a.md');
+        $this->assertSame(upstream_watcher::STATUS_OUTDATED, $row->status);
+        $DB->set_field(\local_oercourses\source\registry::TABLE, 'enabled', 0, ['id' => $row->sourceid]);
+
+        $data = (new \local_oercourses\output\course_updates($course))->export_for_template(
+            $GLOBALS['PAGE']->get_renderer('core')
+        );
+        $this->assertSame([], array_filter(array_column($data['modules'], 'updateurl')));
+
+        try {
+            (new module_updater($this->client))->update((int)$row->id);
+            $this->fail('An update from a disabled source was applied.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('errorsourceunavailable', $e->errorcode);
+        }
+        $this->assertSame($row->commitsha, $this->row('kurs/a.md')->commitsha);
+    }
+
+    /**
      * The scheduled task does nothing while the watcher is off, and reports a summary otherwise.
      */
     public function test_task(): void {

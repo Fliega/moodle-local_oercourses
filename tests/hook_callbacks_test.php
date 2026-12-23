@@ -90,4 +90,32 @@ final class hook_callbacks_test extends \advanced_testcase {
         [$actions] = $this->run_hook('course-index-category', $catcontext, '/course/index.php');
         $this->assertSame([], $actions, 'Users who may not build courses see nothing.');
     }
+
+    /**
+     * The Python runner starts on generated Books, and on an https site only with an https address.
+     */
+    public function test_runner_address(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        set_config('enabled', 1, 'local_oercourses');
+        set_config('enablerunner', 1, 'local_oercourses');
+        $course = $this->getDataGenerator()->create_course();
+        $book = $this->getDataGenerator()->create_module('book', ['course' => $course->id]);
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_oercourses');
+        $generator->create_sync(['courseid' => $course->id, 'cmid' => $book->cmid, 'sourceid' => $generator->create_source()->id]);
+        $cm = get_fast_modinfo($course)->get_cm($book->cmid);
+
+        foreach (['https://example.com/pyodide' => true, 'http://example.com/pyodide' => false] as $url => $expected) {
+            set_config('pyodideurl', $url, 'local_oercourses');
+            $PAGE = new \moodle_page();
+            $PAGE->set_cm($cm);
+            $PAGE->set_url('/mod/book/view.php', ['id' => $book->cmid]);
+            $PAGE->set_pagetype('mod-book-view');
+            hook_callbacks::before_footer_html_generation(
+                new \core\hook\output\before_footer_html_generation($PAGE->get_renderer('core'))
+            );
+            $this->assertSame($expected, str_contains($PAGE->requires->get_end_code(), 'local_oercourses/runner'));
+        }
+    }
 }

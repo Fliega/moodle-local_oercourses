@@ -43,6 +43,9 @@ class book_builder {
     /** @var github_client Client used for images. */
     private github_client $client;
 
+    /** @var int Bytes of images stored by this builder, which serves one course request. */
+    private int $assetbytes = 0;
+
     /**
      * Constructor.
      *
@@ -170,7 +173,8 @@ class book_builder {
     ): array {
         global $DB;
         $bookid = (int)$book->id;
-        $localizer = new asset_localizer($this->client, $source, $sha, $path, $modules);
+        $budget = max(0, asset_localizer::MAX_TOTAL_BYTES - $this->assetbytes);
+        $localizer = new asset_localizer($this->client, $source, $sha, $path, $modules, $budget);
         $footer = attribution::footer($source, $sha, $path);
         $now = time();
         $hash = '';
@@ -191,18 +195,22 @@ class book_builder {
             ];
             $chapter->id = $DB->insert_record('book_chapters', $chapter);
 
-            $html = $chapterdata['html'];
-            if ($index === 0 && $document->kind === 'ipynb') {
+            $html = accessibility_fixer::fill_alt($chapterdata['html']);
+            $html = $localizer->localise($html, $context, 'mod_book', 'chapter', (int)$chapter->id);
+            // Book shows chapters without cleaning them. This has to stay the last change to the repository's HTML:
+            // the steps before work on text and can alter the structure of the markup.
+            $html = clean_text($html, FORMAT_HTML);
+            if ($index === 0 && $document->kind === 'ipynb' && !$document->assignment) {
+                // The upstream file of an assignment holds the solutions, so there it gets no buttons.
                 $html = attribution::notebook_links($source, $sha, $path) . $html;
             }
-            $html = accessibility_fixer::fill_alt($html);
-            $html = $localizer->localise($html, $context, 'mod_book', 'chapter', (int)$chapter->id);
             $chapter->content = $html . $footer;
             $DB->set_field('book_chapters', 'content', $chapter->content, ['id' => $chapter->id]);
             $hash .= sha1($chapter->content);
 
             \mod_book\event\chapter_created::create_from_chapter($book, $context, $chapter)->trigger();
         }
+        $this->assetbytes += $localizer->bytes;
         $DB->set_field('book', 'revision', (int)$book->revision + 1, ['id' => $bookid]);
 
         return ['contenthash' => sha1($hash), 'warnings' => $localizer->warnings];

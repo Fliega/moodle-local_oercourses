@@ -38,7 +38,7 @@ class markdown_renderer {
      * Converts Markdown to HTML.
      *
      * @param string $markdown Markdown source
-     * @return string HTML (not cleaned; callers clean it before storing)
+     * @return string HTML, not cleaned: use {@see to_safe_html()} or clean it before storing
      */
     public static function to_html(string $markdown): string {
         if (trim($markdown) === '') {
@@ -55,6 +55,16 @@ class markdown_renderer {
         $html = $parser->transform($protected);
 
         return self::restore_math($html, $formulas);
+    }
+
+    /**
+     * Converts Markdown to HTML that is safe to store where Moodle shows it without cleaning.
+     *
+     * @param string $markdown Markdown
+     * @return string Cleaned HTML
+     */
+    public static function to_safe_html(string $markdown): string {
+        return clean_text(self::to_html($markdown), FORMAT_HTML);
     }
 
     /**

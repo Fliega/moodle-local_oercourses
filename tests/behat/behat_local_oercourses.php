@@ -42,4 +42,15 @@ class behat_local_oercourses extends behat_base {
                 throw new Exception('Unrecognised local_oercourses page type "' . $type . '."');
         }
     }
+
+    /**
+     * Points the Python runner to a stand-in for Pyodide that reports what code in its frame can reach.
+     *
+     * @Given /^the OER Python runner uses the test interpreter$/
+     */
+    public function the_oer_python_runner_uses_the_test_interpreter(): void {
+        global $CFG;
+        set_config('enablerunner', 1, 'local_oercourses');
+        set_config('pyodideurl', $CFG->wwwroot . '/local/oercourses/tests/fixtures/pyodide/', 'local_oercourses');
+    }
 }

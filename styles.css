@@ -16,6 +16,7 @@
 }
 
 :is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .visually-hidden {
+    /* stylelint-disable declaration-no-important */
     position: absolute !important;
     width: 1px !important;
     height: 1px !important;
@@ -25,6 +26,7 @@
     clip: rect(0, 0, 0, 0) !important;
     white-space: nowrap !important;
     border: 0 !important;
+    /* stylelint-enable declaration-no-important */
 }
 
 :is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .gap-1 {

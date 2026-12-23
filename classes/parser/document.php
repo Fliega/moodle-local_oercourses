@@ -45,6 +45,9 @@ class document {
     /** @var string Programming language of the code cells. */
     public string $language = 'python';
 
+    /** @var bool Whether the file is an assignment whose upstream version holds the solutions. */
+    public bool $assignment = false;
+
     /**
      * Constructor.
      *

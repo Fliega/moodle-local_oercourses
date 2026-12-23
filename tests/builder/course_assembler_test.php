@@ -140,7 +140,7 @@ final class course_assembler_test extends \advanced_testcase {
         $this->assertStringContainsString('/mod/book/view.php?id=' . $varianzcm, $chapters[2]->content);
         $this->assertStringContainsString('https://numpy.org', $chapters[2]->content);
         $this->assertStringContainsString('local-oercourses-attribution', $chapters[0]->content);
-        $this->assertStringNotContainsString('local-oercourses-module:', $chapters[2]->content);
+        $this->assertStringNotContainsString('#local-oercourses-module-', $chapters[2]->content);
 
         // The notebook Book: Colab link and output image stored as a file.
         $regression = $DB->get_record('book', ['course' => $course->id, 'name' => 'Lineare Regression']);
@@ -214,6 +214,190 @@ final class course_assembler_test extends \advanced_testcase {
         $this->assertSame(job_manager::STATUS_COMPLETED, $job->status);
         $this->assertStringContainsString('Varianz', (string)$job->message);
         $this->assertCount(1, get_fast_modinfo($job->courseid)->get_instances_of('book'));
+    }
+
+    /**
+     * Fails when HTML holds anything that runs: event handlers, scripts, frames or script links.
+     *
+     * @param string $html HTML
+     */
+    private function assert_harmless(string $html): void {
+        $dom = new \DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="utf-8"?><body>' . $html . '</body>');
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        foreach ($dom->getElementsByTagName('*') as $element) {
+            $this->assertNotContains($element->nodeName, ['script', 'svg', 'iframe', 'object', 'embed', 'form']);
+            foreach ($element->attributes as $attribute) {
+                $this->assertStringStartsNotWith('on', $attribute->nodeName);
+                $this->assertStringStartsNotWith('javascript:', strtolower(trim($attribute->nodeValue)));
+            }
+        }
+    }
+
+    /**
+     * HTML from a repository is cleaned when a Book is built and when it is updated; links and images keep working.
+     */
+    public function test_repository_html_is_cleaned(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$client, $category, , $ids] = $this->setup_sources();
+        // In the last paragraph every attribute is harmless until the image source and the link are rewritten as text.
+        $client->files['lessons/varianz.md'] = "# Varianz\n\nSee [Statistik](01_statistik.md).\n\n" .
+            "![Histogram](img/histogram.png)\n\n" .
+            "<script>alert(1)</script>\n\n<svg onload=\"alert(1)\"></svg>\n\n<iframe src=\"https://example.com\"></iframe>\n\n" .
+            "Text <img src=\"x.png\" onerror=\"alert(1)\"> and [link](javascript:alert(1)).\n\n" .
+            "<p><img alt=\"src='\" src=\"img/histogram.png\"> it's <a title=\" onmouseover=alert(1) x\" href=\"y.md\">y</a></p>\n";
+        $notebook = ['metadata' => [], 'nbformat' => 4, 'cells' => [
+            ['cell_type' => 'markdown', 'source' => "# Lineare Regression\n\n<b onclick=\"alert(1)\">Bold</b>"],
+            ['cell_type' => 'code', 'source' => 'df', 'outputs' => [['output_type' => 'execute_result',
+                'data' => ['text/html' => '<table onclick="alert(1)"><tr><td>42</td></tr></table><script>alert(1)</script>']]]],
+        ]];
+        $client->files['lessons/02_regression.ipynb'] = json_encode($notebook);
+
+        $job = job_manager::create(
+            ['sections' => [['title' => 'A', 'items' => $ids]]],
+            ['fullname' => 'Advanced Networking', 'shortname' => 'AN2', 'categoryid' => $category->id],
+            false
+        );
+        $job = (new course_assembler($client))->run((int)$job->id);
+        $this->assertSame(job_manager::STATUS_COMPLETED, $job->status, (string)$job->message);
+
+        $sync = $DB->get_record('local_oercourses_sync', ['courseid' => $job->courseid, 'filepath' => 'lessons/varianz.md']);
+        $statistik = $DB->get_field('local_oercourses_sync', 'cmid', ['courseid' => $job->courseid,
+            'filepath' => 'lessons/01_statistik.md']);
+        $bookid = (int)$DB->get_field('course_modules', 'instance', ['id' => $sync->cmid]);
+        $content = $this->book_content($bookid);
+        $this->assert_harmless($content);
+        $this->assertStringContainsString('/mod/book/view.php?id=' . $statistik, $content);
+        $this->assertStringContainsString('src="@@PLUGINFILE@@/histogram.png"', $content);
+        $this->assertStringContainsString('local-oercourses-attribution', $content);
+        $this->assertSame(book_builder::content_hash($bookid), $sync->contenthash);
+
+        $cmid = $DB->get_field('local_oercourses_sync', 'cmid', ['courseid' => $job->courseid,
+            'filepath' => 'lessons/02_regression.ipynb']);
+        $content = $this->book_content((int)$DB->get_field('course_modules', 'instance', ['id' => $cmid]));
+        $this->assert_harmless($content);
+        $this->assertStringContainsString('42', $content);
+        $this->assertStringContainsString('local-oercourses-lang-python', $content);
+
+        // The same for an update.
+        $source = \local_oercourses\source\registry::get((int)$sync->sourceid);
+        $document = (new course_assembler($client))->load($source, $client->commit, 'lessons/varianz.md')['document'];
+        $result = (new book_builder($client))->update((int)$sync->cmid, $document, $source, $client->commit, 'lessons/varianz.md');
+        $content = $this->book_content($bookid);
+        $this->assert_harmless($content);
+        $this->assertStringContainsString('Statistik', $content);
+        $this->assertSame(book_builder::content_hash($bookid), $result['contenthash']);
+    }
+
+    /**
+     * All chapters of a Book as one text.
+     *
+     * @param int $bookid Book id
+     * @return string
+     */
+    private function book_content(int $bookid): string {
+        global $DB;
+        return implode('', $DB->get_fieldset_select('book_chapters', 'content', 'bookid = ?', [$bookid]));
+    }
+
+    /**
+     * Only images are copied to the site, judged by their name and their content.
+     */
+    public function test_only_images_are_stored(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$client, $category, , $ids] = $this->setup_sources();
+        $client->files['lessons/img/page.html'] = '<html><script>alert(1)</script></html>';
+        $client->files['lessons/img/fake.png'] = '<html><script>alert(1)</script></html>';
+        $client->files['lessons/varianz.md'] = "# Varianz\n\n![A](img/page.html)\n\n![B](img/fake.png)\n\n![C](img/histogram.png)";
+        $job = job_manager::create(
+            ['sections' => [['title' => 'A', 'items' => [$ids[1]]]]],
+            ['fullname' => 'Advanced Networking', 'shortname' => 'AN3', 'categoryid' => $category->id],
+            false
+        );
+        $job = (new course_assembler($client))->run((int)$job->id);
+        $this->assertSame(job_manager::STATUS_COMPLETED, $job->status, (string)$job->message);
+        $cmid = (int)$DB->get_field('local_oercourses_sync', 'cmid', ['courseid' => $job->courseid]);
+        $files = get_file_storage()->get_area_files(
+            \context_module::instance($cmid)->id,
+            'mod_book',
+            'chapter',
+            false,
+            'id',
+            false
+        );
+        $names = array_values(array_map(fn($file) => $file->get_filename(), $files));
+        $this->assertSame(['histogram.png'], $names);
+        foreach (['lessons/img/page.html', 'lessons/img/fake.png'] as $path) {
+            $this->assertStringContainsString(get_string('warningnotanimage', 'local_oercourses', $path), (string)$job->message);
+        }
+    }
+
+    /**
+     * Images beyond the size limit of a course request stay on GitHub.
+     */
+    public function test_image_budget(): void {
+        $this->resetAfterTest();
+        [$client] = $this->setup_sources();
+        $client->files['lessons/img/second.png'] = $client->files['lessons/img/histogram.png'];
+        $source = (object)['repoowner' => 'example-uni', 'reponame' => 'kurs', 'licensespdx' => 'MIT'];
+        $localizer = new asset_localizer($client, $source, $client->commit, 'lessons/a.md', [], 10);
+        $html = $localizer->localise(
+            '<img src="img/histogram.png" alt=""><img src="img/second.png" alt="">',
+            \context_system::instance(),
+            'local_oercourses',
+            'test',
+            0
+        );
+        $this->assertStringContainsString('src="@@PLUGINFILE@@/histogram.png"', $html);
+        $this->assertStringNotContainsString('@@PLUGINFILE@@/second.png', $html);
+        $this->assertStringContainsString('example-uni/kurs', $html);
+        $this->assertCount(1, $localizer->warnings);
+    }
+
+    /**
+     * A source that was disabled after the request is not used any more.
+     */
+    public function test_disabled_source_stops_queued_job(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$client, $category, , $ids] = $this->setup_sources();
+        $job = job_manager::create(
+            ['sections' => [['title' => 'A', 'items' => [$ids[0]]]]],
+            ['fullname' => 'Advanced Networking', 'shortname' => 'AN4', 'categoryid' => $category->id],
+            false
+        );
+        $DB->set_field(\local_oercourses\source\registry::TABLE, 'enabled', 0, ['name' => 'Grundlagen der Statistik']);
+        $job = (new course_assembler($client))->run((int)$job->id);
+        $this->assertSame(job_manager::STATUS_FAILED, $job->status);
+        $this->assertStringContainsString(
+            get_string('errorsourceunavailable', 'local_oercourses', 'Grundlagen der Statistik'),
+            (string)$job->message
+        );
+        $this->assertSame(0, $DB->count_records('local_oercourses_sync', ['courseid' => $job->courseid]));
+    }
+
+    /**
+     * A user can have a limited number of requests waiting; abandoned ones do not count.
+     */
+    public function test_open_job_limit(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [, $category, , $ids] = $this->setup_sources();
+        $cart = ['sections' => [['title' => 'A', 'items' => [$ids[0]]]]];
+        $details = fn(int $n): array => ['fullname' => 'Advanced Networking', 'shortname' => 'LIMIT' . $n,
+            'categoryid' => $category->id];
+        for ($i = 1; $i <= job_manager::MAX_OPEN_JOBS; $i++) {
+            $this->assertSame([], job_manager::check($cart, $details($i), false)['errors']);
+            $job = job_manager::create($cart, $details($i), false);
+        }
+        $this->assertSame(['jobs'], array_keys(job_manager::check($cart, $details(99), false)['errors']));
+
+        $DB->set_field(job_manager::TABLE, 'timemodified', time() - 2 * DAYSECS, ['id' => $job->id]);
+        $this->assertSame([], job_manager::check($cart, $details(99), false)['errors']);
     }
 
     /**

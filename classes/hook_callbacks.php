@@ -35,7 +35,7 @@ class hook_callbacks {
      * @param \core\hook\output\before_footer_html_generation $hook Hook
      */
     public static function before_footer_html_generation(\core\hook\output\before_footer_html_generation $hook): void {
-        global $DB, $PAGE;
+        global $CFG, $DB, $PAGE;
         if (during_initial_install() || !helper::is_enabled() || !get_config('local_oercourses', 'enablerunner')) {
             return;
         }
@@ -47,7 +47,9 @@ class hook_callbacks {
             return;
         }
         $url = trim((string)get_config('local_oercourses', 'pyodideurl'));
-        if ($url === '' || !preg_match('~^https?://~i', $url)) {
+        // An http address works only on a site that runs on http itself, such as a test site.
+        $allowed = str_starts_with($CFG->wwwroot, 'https://') ? '~^https://~i' : '~^https?://~i';
+        if (!preg_match($allowed, $url)) {
             return;
         }
         $PAGE->requires->js_call_amd('local_oercourses/runner', 'init', [rtrim($url, '/') . '/']);
