@@ -17,3 +17,7 @@
 
 - Downloads stop as soon as they exceed the size limit.
 - At most 500 MB of images are copied per course, and each user can have five course requests waiting.
+
+### Fixed
+
+- Accessibility: licence, branch and commit codes have enough contrast on tinted backgrounds.

@@ -26,6 +26,8 @@ require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
 require_once(__DIR__ . '/../backup/moodle2/backup_local_oercourses_plugin.class.php');
 require_once(__DIR__ . '/../backup/moodle2/restore_local_oercourses_plugin.class.php');
 
+#[CoversClass(\backup_local_oercourses_plugin::class)]
+#[CoversClass(\restore_local_oercourses_plugin::class)]
 /**
  * Tests for backup and restore of the upstream mapping.
  *
@@ -36,8 +38,6 @@ require_once(__DIR__ . '/../backup/moodle2/restore_local_oercourses_plugin.class
  * @covers     \\backup_local_oercourses_plugin
  * @covers     \\restore_local_oercourses_plugin
  */
-#[CoversClass(\backup_local_oercourses_plugin::class)]
-#[CoversClass(\restore_local_oercourses_plugin::class)]
 final class backup_restore_test extends \advanced_testcase {
     /**
      * Backs up a course and restores it into a new course.

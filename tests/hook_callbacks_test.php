@@ -18,6 +18,7 @@ namespace local_oercourses;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(hook_callbacks::class)]
 /**
  * Tests for the builder shortcut on the pages where courses are started.
  *
@@ -27,7 +28,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oercourses\hook_callbacks
  */
-#[CoversClass(hook_callbacks::class)]
 final class hook_callbacks_test extends \advanced_testcase {
     /**
      * Runs the hook on a fresh page and returns the header actions and notifications it added.

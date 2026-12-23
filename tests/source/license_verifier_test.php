@@ -24,6 +24,8 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once($CFG->libdir . '/filelib.php');
 
+#[CoversClass(license_verifier::class)]
+#[CoversClass(github_client::class)]
 /**
  * Tests for the licence verifier and the GitHub client, with mocked HTTP responses.
  *
@@ -34,8 +36,6 @@ require_once($CFG->libdir . '/filelib.php');
  * @covers     \\local_oercourses\\source\\license_verifier
  * @covers     \\local_oercourses\\source\\github_client
  */
-#[CoversClass(license_verifier::class)]
-#[CoversClass(github_client::class)]
 final class license_verifier_test extends \advanced_testcase {
     /**
      * Queues mocked responses in request order (the curl mock pops from the end).

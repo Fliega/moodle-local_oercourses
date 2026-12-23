@@ -15,6 +15,10 @@
     color: var(--bs-secondary-color, #6a737b);
 }
 
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) code {
+    color: inherit;
+}
+
 :is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .visually-hidden {
     /* stylelint-disable declaration-no-important */
     position: absolute !important;

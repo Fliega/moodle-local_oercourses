@@ -21,6 +21,8 @@ use local_oercourses\reportbuilder\local\entities\source;
 use local_oercourses\reportbuilder\local\systemreports\sources;
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(sources::class)]
+#[CoversClass(source::class)]
 /**
  * Tests for the registry system report.
  *
@@ -31,8 +33,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @covers     \\local_oercourses\\reportbuilder\\local\\systemreports\\sources
  * @covers     \\local_oercourses\\reportbuilder\\local\\entities\\source
  */
-#[CoversClass(sources::class)]
-#[CoversClass(source::class)]
 final class sources_test extends \advanced_testcase {
     /**
      * The report renders sources with status badges and actions for registry managers.

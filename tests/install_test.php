@@ -23,6 +23,8 @@ defined('MOODLE_INTERNAL') || die();
 global $CFG;
 require_once(__DIR__ . '/../db/upgradelib.php');
 
+#[CoversFunction('local_oercourses_reconcile_schema')]
+#[CoversFunction('local_oercourses_legacy_table_name')]
 /**
  * Tests for the installed schema and the schema reconciliation of the first upgrade step.
  *
@@ -33,8 +35,6 @@ require_once(__DIR__ . '/../db/upgradelib.php');
  * @covers     ::local_oercourses_reconcile_schema
  * @covers     ::local_oercourses_legacy_table_name
  */
-#[CoversFunction('local_oercourses_reconcile_schema')]
-#[CoversFunction('local_oercourses_legacy_table_name')]
 final class install_test extends \advanced_testcase {
     /**
      * Loads install.xml.

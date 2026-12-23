@@ -18,6 +18,10 @@ namespace local_oercourses\event;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(source_event::class)]
+#[CoversClass(registry_viewed::class)]
+#[CoversClass(repository_scanned::class)]
+#[CoversClass(policy_updated::class)]
 /**
  * Tests for the event classes.
  *
@@ -30,10 +34,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @covers     \\local_oercourses\\event\\policy_updated
  * @covers     \\local_oercourses\\event\\registry_viewed
  */
-#[CoversClass(source_event::class)]
-#[CoversClass(registry_viewed::class)]
-#[CoversClass(repository_scanned::class)]
-#[CoversClass(policy_updated::class)]
 final class events_test extends \advanced_testcase {
     /**
      * Every event has a name, description and URL, and validates its data.

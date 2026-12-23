@@ -18,6 +18,7 @@ namespace local_oercourses\source;
 
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(audit_log::class)]
 /**
  * Tests for the source audit log reader.
  *
@@ -27,7 +28,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oercourses\source\audit_log
  */
-#[CoversClass(audit_log::class)]
 final class audit_log_test extends \advanced_testcase {
     /**
      * Changes made by a person and by cron show up for the right source, newest first.

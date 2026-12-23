@@ -19,6 +19,7 @@ namespace local_oercourses\task;
 use local_oercourses\builder\book_builder;
 use PHPUnit\Framework\Attributes\CoversClass;
 
+#[CoversClass(clean_stored_content::class)]
 /**
  * Tests for the task that cleans content stored by earlier versions.
  *
@@ -28,7 +29,6 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oercourses\task\clean_stored_content
  */
-#[CoversClass(clean_stored_content::class)]
 final class clean_stored_content_test extends \advanced_testcase {
     /** @var string HTML as earlier versions stored it. */
     private const UNSAFE = '<p>Text</p><img src="x.png" alt="x" onerror="alert(1)"><script>alert(1)</script>';

@@ -27,6 +27,12 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/../fixtures/fake_github_client.php');
 
+#[CoversClass(course_assembler::class)]
+#[CoversClass(book_builder::class)]
+#[CoversClass(asset_localizer::class)]
+#[CoversClass(attribution::class)]
+#[CoversClass(job_manager::class)]
+#[CoversClass(\local_oercourses\generation\catalogue::class)]
 /**
  * Tests for course generation: jobs, the assembler, the Book builder and the asset localiser.
  *
@@ -41,12 +47,6 @@ require_once(__DIR__ . '/../fixtures/fake_github_client.php');
  * @covers     \local_oercourses\generation\job_manager
  * @covers     \local_oercourses\generation\catalogue
  */
-#[CoversClass(course_assembler::class)]
-#[CoversClass(book_builder::class)]
-#[CoversClass(asset_localizer::class)]
-#[CoversClass(attribution::class)]
-#[CoversClass(job_manager::class)]
-#[CoversClass(\local_oercourses\generation\catalogue::class)]
 final class course_assembler_test extends \advanced_testcase {
     /**
      * Sets up two indexed sources and a teacher.

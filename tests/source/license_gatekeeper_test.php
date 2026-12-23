@@ -19,6 +19,7 @@ namespace local_oercourses\source;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 
+#[CoversClass(license_gatekeeper::class)]
 /**
  * Tests for the licence gatekeeper.
  *
@@ -28,7 +29,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oercourses\source\license_gatekeeper
  */
-#[CoversClass(license_gatekeeper::class)]
 final class license_gatekeeper_test extends \basic_testcase {
     /**
      * Single licences and the expected decision.

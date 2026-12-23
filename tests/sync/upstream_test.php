@@ -30,6 +30,10 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/../fixtures/fake_github_client.php');
 
+#[CoversClass(upstream_watcher::class)]
+#[CoversClass(module_updater::class)]
+#[CoversClass(\local_oercourses\output\course_updates::class)]
+#[CoversClass(\local_oercourses\task\check_upstream::class)]
 /**
  * Tests for the upstream diff watcher and the module updates.
  *
@@ -42,10 +46,6 @@ require_once(__DIR__ . '/../fixtures/fake_github_client.php');
  * @covers     \local_oercourses\output\course_updates
  * @covers     \local_oercourses\task\check_upstream
  */
-#[CoversClass(upstream_watcher::class)]
-#[CoversClass(module_updater::class)]
-#[CoversClass(\local_oercourses\output\course_updates::class)]
-#[CoversClass(\local_oercourses\task\check_upstream::class)]
 final class upstream_test extends \advanced_testcase {
     /** @var fake_github_client Client. */
     private fake_github_client $client;

@@ -18,6 +18,7 @@ namespace local_oercourses;
 
 use PHPUnit\Framework\Attributes\CoversNothing;
 
+#[CoversNothing]
 /**
  * Tests for the data generator.
  *
@@ -27,7 +28,6 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @coversNothing
  */
-#[CoversNothing]
 final class generator_test extends \advanced_testcase {
     /**
      * The generator creates sources and mappings.

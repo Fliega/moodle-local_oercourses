@@ -25,6 +25,13 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__ . '/../fixtures/fake_github_client.php');
 
+#[CoversClass(extensions::class)]
+#[CoversClass(question_bank_builder::class)]
+#[CoversClass(quiz_builder::class)]
+#[CoversClass(glossary_builder::class)]
+#[CoversClass(h5p_compiler::class)]
+#[CoversClass(assignment_builder::class)]
+#[CoversClass(completion_chainer::class)]
 /**
  * Tests for the activities built next to each Book: questions, quizzes, glossary, flashcards, assignments
  * and the completion chain.
@@ -41,13 +48,6 @@ require_once(__DIR__ . '/../fixtures/fake_github_client.php');
  * @covers     \local_oercourses\builder\assignment_builder
  * @covers     \local_oercourses\builder\completion_chainer
  */
-#[CoversClass(extensions::class)]
-#[CoversClass(question_bank_builder::class)]
-#[CoversClass(quiz_builder::class)]
-#[CoversClass(glossary_builder::class)]
-#[CoversClass(h5p_compiler::class)]
-#[CoversClass(assignment_builder::class)]
-#[CoversClass(completion_chainer::class)]
 final class activities_test extends \advanced_testcase {
     /**
      * Builds a course of three sections: terms, code outputs and an nbgrader notebook.
