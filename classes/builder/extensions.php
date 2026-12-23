@@ -18,6 +18,7 @@ declare(strict_types=1);
 
 namespace local_oercourses\builder;
 
+use core_courseformat\formatactions;
 use local_oercourses\ai\enrichment_service;
 use local_oercourses\parser\question_extractor;
 
@@ -65,7 +66,10 @@ class extensions {
     /** @var bool Whether the missing H5P content type was reported already. */
     private bool $h5pwarned = false;
 
-    /** @var array<int, array[]> Section number => built modules, for the steps that run once all are built. */
+    /**
+     * @var array<int, array[]> Section number => built modules, for the steps that run once all are built. The keys are
+     *     those that competency_linker::link() and enrichment_service::bridge_summary() take.
+     */
     private array $modules = [];
 
     /** @var enrichment_service|null|false AI enrichment, false until first checked. */
@@ -75,9 +79,11 @@ class extensions {
      * Constructor.
      *
      * @param array|null $settings Settings, read from the configuration when null
+     * @param enrichment_service|null $enrichment AI enrichment, replaced in tests
      */
-    public function __construct(?array $settings = null) {
+    public function __construct(?array $settings = null, ?enrichment_service $enrichment = null) {
         $this->settings = $settings ?? self::settings();
+        $this->enrichment = $this->settings['aienrichment'] && $enrichment ? $enrichment : false;
         $this->glossary = new glossary_builder();
     }
 
@@ -108,9 +114,10 @@ class extensions {
      * Adds the builders enabled in the settings to an assembler.
      *
      * @param course_assembler $assembler Assembler
+     * @param enrichment_service|null $enrichment AI enrichment, replaced in tests
      */
-    public static function register(course_assembler $assembler): void {
-        $extensions = new self();
+    public static function register(course_assembler $assembler, ?enrichment_service $enrichment = null): void {
+        $extensions = new self(null, $enrichment);
         $assembler->add_extension([$extensions, 'module']);
         $assembler->add_finisher([$extensions, 'finish']);
     }
@@ -128,7 +135,16 @@ class extensions {
         $title = $document->title;
         $footer = (string)$build['footer'];
         $warnings = [];
-        $this->gates[$section][] = (int)$build['cm']->id;
+        // Recorded first, so a failed extra activity does not leave the module out of the steps at the end.
+        $this->modules[$section][] = [
+            'title' => $title,
+            'source' => $build['source'],
+            'path' => (string)$build['item']['filepath'],
+            'sha' => (string)$build['item']['commitsha'],
+            'assignment' => (bool)$build['split'],
+            'objectives' => question_extractor::objectives($document->markdown),
+        ];
+        $this->add_gate($section, (int)$build['cm']->id);
 
         $terms = question_extractor::terms($document->markdown);
         $notebook = $build['split'] ? $build['split']['starter'] : $build['content'];
@@ -138,7 +154,7 @@ class extensions {
         if ($this->settings['buildquizzes'] && ($terms || $outputs || $exercises)) {
             $quiz = $this->questions($course, $section, $title, $terms, $outputs, $exercises, $footer);
             if ($quiz) {
-                $this->gates[$section][] = $quiz;
+                $this->add_gate($section, $quiz);
             }
         }
 
@@ -175,9 +191,23 @@ class extensions {
                 $build['split'],
                 $footer
             );
-            $this->gates[$section][] = $assignment['assign'];
+            $this->add_gate($section, (int)$assignment['assign']);
         }
+
+        // Last, because it depends on an external service.
+        $this->enrichment($course)?->questions($course, $title, $document->markdown, $footer);
         return $warnings;
+    }
+
+    /**
+     * Records an activity of the module being built. The last one closes the module and its section.
+     *
+     * @param int $section Section number
+     * @param int $cmid Course module id
+     */
+    private function add_gate(int $section, int $cmid): void {
+        $this->gates[$section][] = $cmid;
+        $this->modules[$section][array_key_last($this->modules[$section])]['cmid'] = $cmid;
     }
 
     /**
@@ -234,39 +264,87 @@ class extensions {
     }
 
     /**
-     * Runs once all modules are built: chains the sections when completion tracking is on.
+     * Runs once all modules are built: completion chain, competencies and section introductions, as far as turned on.
+     *
+     * The modules stand on their own, so a step that fails is reported and does not stop the others.
      *
      * @param \stdClass $course Course
      * @return string[] Warnings
      */
     public function finish(\stdClass $course): array {
+        $steps = [
+            'completionchain' => fn() => $this->chain($course),
+            'mapcompetencies' => fn() => $this->competencies($course),
+            'aienrichment' => fn() => $this->introductions($course),
+        ];
         $warnings = [];
-        if ($this->settings['completionchain']) {
-            completion_chainer::chain($course, $this->gates);
-        }
-
-        if ($this->settings['mapcompetencies']) {
-            if (competency_linker::available()) {
-                competency_linker::link($course, array_merge(...array_values($this->modules)));
-            } else {
-                $warnings[] = get_string('warningnocompetencies', 'local_oercourses');
+        foreach ($steps as $setting => $step) {
+            if (!$this->settings[$setting]) {
+                continue;
             }
-        }
-
-        $enrichment = $this->enrichment($course);
-        if ($enrichment) {
-            foreach ($this->modules as $section => $modules) {
-                if (count(array_unique(array_map(fn($m) => (int)$m['source']->id, $modules))) < 2) {
-                    continue;
-                }
-                $info = get_fast_modinfo($course)->get_section_info($section);
-                $summary = $enrichment->bridge_summary((string)$info->name, $modules);
-                if ($summary !== null) {
-                    course_update_section($course, $info, ['summary' => $summary, 'summaryformat' => FORMAT_HTML]);
-                }
+            try {
+                array_push($warnings, ...$step());
+            } catch (\moodle_exception $e) {
+                $warnings[] = get_string('warningstepfailed', 'local_oercourses', (object)[
+                    'step' => get_string($setting, 'local_oercourses'), 'error' => $e->getMessage()]);
             }
         }
         return $warnings;
+    }
+
+    /**
+     * Opens each section once the previous one is complete.
+     *
+     * @param \stdClass $course Course
+     * @return string[] Warnings
+     */
+    private function chain(\stdClass $course): array {
+        completion_chainer::chain($course, $this->gates);
+        return [];
+    }
+
+    /**
+     * Links the modules to competencies.
+     *
+     * The administrator allows the frameworks with the setting. The links need the right of the requesting user to manage
+     * the competencies of the course.
+     *
+     * @param \stdClass $course Course
+     * @return string[] Warnings
+     */
+    private function competencies(\stdClass $course): array {
+        if (!competency_linker::available()) {
+            return [get_string('warningnocompetencies', 'local_oercourses')];
+        }
+        if (!has_capability('moodle/competency:coursecompetencymanage', \context_course::instance($course->id))) {
+            return [get_string('warningcompetencypermission', 'local_oercourses')];
+        }
+        competency_linker::link($course, array_merge(...array_values($this->modules)));
+        return [];
+    }
+
+    /**
+     * Writes an introduction for each section that combines modules from different sources.
+     *
+     * @param \stdClass $course Course
+     * @return string[] Warnings
+     */
+    private function introductions(\stdClass $course): array {
+        $enrichment = $this->enrichment($course);
+        if (!$enrichment) {
+            return [];
+        }
+        foreach ($this->modules as $section => $modules) {
+            if (count(array_unique(array_map(fn($m) => (int)$m['source']->id, $modules))) < 2) {
+                continue;
+            }
+            $info = get_fast_modinfo($course)->get_section_info($section, MUST_EXIST);
+            $summary = $enrichment->bridge_summary((string)$info->name, $modules);
+            if ($summary !== null) {
+                formatactions::section($course)->update($info, ['summary' => $summary, 'summaryformat' => FORMAT_HTML]);
+            }
+        }
+        return [];
     }
 
     /**

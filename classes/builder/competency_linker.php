@@ -60,14 +60,10 @@ class competency_linker {
     public static function link(\stdClass $course, array $modules): int {
         $linked = 0;
         foreach ($modules as $module) {
-            $framework = self::framework($module['source']);
-            $competency = self::competency(
-                $framework,
-                $module['source'],
-                $module['path'],
-                $module['title'],
-                $module['objectives']
-            );
+            $competency = self::module_competency($module);
+            if (!$competency) {
+                continue;
+            }
 
             if (
                 !course_competency::record_exists_select(
@@ -95,6 +91,46 @@ class competency_linker {
     }
 
     /**
+     * The competency of a module, unless an administrator has hidden the framework of its source.
+     *
+     * @param array $module Entry as in {@see self::link()}
+     * @return competency|null
+     * @throws \moodle_exception When another course keeps the lock
+     */
+    private static function module_competency(array $module): ?competency {
+        // Two courses built at the same time from the same source share the framework.
+        $factory = \core\lock\lock_config::get_lock_factory('local_oercourses');
+        $lock = $factory->get_lock('competencies-' . $module['source']->id, 30);
+        if (!$lock) {
+            throw new \moodle_exception('generalexceptionmessage', 'error', '', get_string('locktimeout'));
+        }
+        try {
+            $framework = self::framework($module['source']);
+            return $framework->get('visible') ? self::competency(
+                $framework,
+                $module['source'],
+                $module['path'],
+                $module['title'],
+                $module['objectives']
+            ) : null;
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Name for a framework or competency. Titles come from the repository, and these fields take plain text only.
+     *
+     * @param string $name Title
+     * @param string $fallback Used when nothing is left of the title
+     * @return string
+     */
+    private static function shortname(string $name, string $fallback): string {
+        $name = trim(clean_param($name, PARAM_TEXT));
+        return clean_param(\core_text::substr($name === '' ? $fallback : $name, 0, 100), PARAM_TEXT);
+    }
+
+    /**
      * The framework of a source, created on first use.
      *
      * @param \stdClass $source Source
@@ -108,7 +144,7 @@ class competency_linker {
         }
         $scale = self::scale();
         $framework = new competency_framework(0, (object)[
-            'shortname' => \core_text::substr($source->name, 0, 100),
+            'shortname' => self::shortname($source->name, $idnumber),
             'idnumber' => $idnumber,
             'description' => get_string('competencyframeworkdesc', 'local_oercourses', (object)[
                 'name' => s($source->name), 'url' => s($source->repourl)]),
@@ -150,7 +186,7 @@ class competency_linker {
             ? \html_writer::alist(array_map(fn($o) => s($o), $objectives))
             : \html_writer::tag('p', get_string('competencynoobjectives', 'local_oercourses', s($path)));
         $competency = new competency(0, (object)[
-            'shortname' => \core_text::substr($title, 0, 100),
+            'shortname' => self::shortname($title, $idnumber),
             'idnumber' => $idnumber,
             'description' => $description,
             'descriptionformat' => FORMAT_HTML,

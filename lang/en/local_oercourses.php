@@ -438,6 +438,7 @@ $string['upstreamchangedbody'] = '{$a->count} modules of {$a->course} come from 
 Review and apply the changes: {$a->url}';
 $string['upstreamchangedsubject'] = 'Upstream changes for {$a->course}';
 $string['verifynow'] = 'Check licence now';
+$string['warningcompetencypermission'] = 'Competencies were not mapped: you may not manage the competencies of the course.';
 $string['warningextrafailed'] = '{$a->title}: an extra activity could not be built ({$a->error}). The Book was built.';
 $string['warningimagefailed'] = 'The image {$a->path} could not be copied: {$a->error}';
 $string['warningmissingimage'] = 'The image {$a} was not found in the repository and is left out.';
@@ -446,6 +447,7 @@ $string['warningnocompetencies'] = 'Competencies were not mapped: competencies a
 $string['warningnoh5p'] = 'Flashcards were not built: the H5P Dialog Cards content type is not installed on this site.';
 $string['warningnotanimage'] = 'The file {$a} is not a supported image and was not copied.';
 $string['warningsolutionpublic'] = '{$a}: the upstream notebook with the solutions is public. The course does not link to the file, but names it and links to the repository, so students who look for it can find it.';
+$string['warningstepfailed'] = '"{$a->step}" could not be completed ({$a->error}). The modules of the course were built.';
 $string['warningtoomanyimages'] = '{$a} has more images than can be copied; the rest are linked on GitHub.';
 $string['watchupstream'] = 'Watch upstream changes';
 $string['watchupstream_desc'] = 'Once a day, compares the generated Books with their upstream files. When a file changed, the teachers of the course get a notification and can update the Book on the "OER updates" page of the course. Books a teacher edited are never overwritten.';
