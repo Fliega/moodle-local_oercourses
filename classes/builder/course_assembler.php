@@ -308,7 +308,7 @@ class course_assembler {
             'cm' => $cm,
             'content' => $content,
             'split' => $split,
-            'footer' => attribution::footer($source, $sha, $path),
+            'footer' => attribution::footer($source, $sha, $path, !$split),
         ];
         foreach ($this->extensions as $extension) {
             try {

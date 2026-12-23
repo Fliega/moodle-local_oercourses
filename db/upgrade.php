@@ -109,5 +109,11 @@ function xmldb_local_oercourses_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026122300, 'local', 'oercourses');
     }
 
+    if ($oldversion < 2026122301) {
+        // The attribution linked to upstream notebooks that hold the solutions of an assignment.
+        \core\task\manager::queue_adhoc_task(new \local_oercourses\task\unlink_solutions(), true);
+        upgrade_plugin_savepoint(true, 2026122301, 'local', 'oercourses');
+    }
+
     return true;
 }

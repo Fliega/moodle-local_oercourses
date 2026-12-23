@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.3 (2026-12-23)
+
+### Security
+
+- The attribution of nbgrader assignments names the notebook, but no longer links to it: the upstream file holds the
+  solutions. The repository, the commit and the licence are still given. Version 0.4.2 had removed only the notebook
+  buttons.
+- After the upgrade, a background task removes these links from generated Books, assignments, quizzes, questions,
+  glossary entries and section texts. H5P flashcards built earlier keep the address in their licence details; delete
+  and rebuild them if that matters.
+
 ## 0.4.2 (2026-12-23)
 
 ### Security

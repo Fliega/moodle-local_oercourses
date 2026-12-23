@@ -78,7 +78,7 @@ class book_builder {
     ): array {
         global $DB;
 
-        $intro = attribution::footer($source, $sha, $path);
+        $intro = attribution::footer($source, $sha, $path, !$document->assignment);
         $moduleinfo = (object)[
             'modulename' => 'book',
             'cmidnumber' => '',
@@ -141,7 +141,7 @@ class book_builder {
         get_file_storage()->delete_area_files($context->id, 'mod_book', 'chapter');
         $DB->update_record('book', (object)[
             'id' => $book->id,
-            'intro' => attribution::footer($source, $sha, $path),
+            'intro' => attribution::footer($source, $sha, $path, !$document->assignment),
             'timemodified' => time(),
         ]);
 
@@ -175,7 +175,7 @@ class book_builder {
         $bookid = (int)$book->id;
         $budget = max(0, asset_localizer::MAX_TOTAL_BYTES - $this->assetbytes);
         $localizer = new asset_localizer($this->client, $source, $sha, $path, $modules, $budget);
-        $footer = attribution::footer($source, $sha, $path);
+        $footer = attribution::footer($source, $sha, $path, !$document->assignment);
         $now = time();
         $hash = '';
         $pagenum = 0;

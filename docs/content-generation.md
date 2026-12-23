@@ -53,8 +53,8 @@ has the overview.
 - **H5P flashcards:** Dialog Cards for modules with at least three terms, when the content type is installed on the
   site.
 - **nbgrader assignments:** a notebook with solution markers becomes an assignment with the starter notebook, a rubric
-  and a hidden solution file. The Book shows the starter version without links to the original notebook. The attribution
-  links to the upstream file, which contains the solutions and stays public on GitHub.
+  and a hidden solution file. The Book shows the starter version. The attribution names the original
+  notebook and links to the repository, not to the file. The file contains the solutions and stays public on GitHub.
 
 ## Completion
 

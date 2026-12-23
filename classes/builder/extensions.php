@@ -154,7 +154,11 @@ class extensions {
                     $title,
                     $terms,
                     (string)$build['source']->licensespdx,
-                    attribution::blob_url($build['source'], (string)$build['item']['commitsha'], (string)$build['item']['filepath'])
+                    $build['split'] ? (string)$build['source']->repourl : attribution::blob_url(
+                        $build['source'],
+                        (string)$build['item']['commitsha'],
+                        (string)$build['item']['filepath']
+                    )
                 );
             } else if (!$this->h5pwarned) {
                 $this->h5pwarned = true;

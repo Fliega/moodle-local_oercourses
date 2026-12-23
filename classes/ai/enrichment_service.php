@@ -100,7 +100,8 @@ class enrichment_service {
      * Introduction for a section that combines modules from different sources.
      *
      * @param string $sectiontitle Section title
-     * @param array $modules List of ['title' => string, 'source' => record, 'path' => string, 'sha' => string]
+     * @param array $modules List of ['title' => string, 'source' => record, 'path' => string, 'sha' => string], and
+     *                       'assignment' => true for files that hold solutions, which are not linked
      * @return string|null HTML for the section summary
      */
     public function bridge_summary(string $sectiontitle, array $modules): ?string {
@@ -113,7 +114,8 @@ class enrichment_service {
         $sources = [];
         foreach ($modules as $module) {
             $sources[] = \html_writer::link(
-                attribution::blob_url($module['source'], $module['sha'], $module['path']),
+                empty($module['assignment']) ? attribution::blob_url($module['source'], $module['sha'], $module['path'])
+                    : $module['source']->repourl,
                 s($module['title'])
             ) . ' (' . s($module['source']->licensespdx) . ')';
         }
