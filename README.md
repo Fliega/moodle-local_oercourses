@@ -93,7 +93,7 @@ optional connection to the Moodle AI subsystem adds drafts for teachers to revie
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 0.4.2 (alpha) |
+| Release | 0.4.4 (alpha) |
 | Dependencies | None. Optional: H5P Dialog Cards, an AI provider |
 
 The server needs outbound HTTPS access to `api.github.com` and `raw.githubusercontent.com`, and Moodle cron must be
@@ -179,7 +179,8 @@ site and are not part of course backups.
 - Questions come only from defined terms, short cells with printed output and exercise lists. When a module has fewer than
   three gradable questions, no quiz is built.
 - Updates apply to Books. Quizzes, glossary entries and assignments are not changed.
-- The solutions of nbgrader assignments stay public in the upstream repository, and the attribution links to that file.
+- The solutions of nbgrader assignments stay public in the upstream repository. The attribution has to name the file
+  and the repository, so students who look for the solutions can find them, but it does not link to the file.
 - Repositories with several licence files are classified by the licence GitHub detects. Check such sources by hand.
 - The automatic licence check does not replace a legal review.
 

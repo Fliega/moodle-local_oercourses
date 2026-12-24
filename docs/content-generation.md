@@ -53,8 +53,8 @@ has the overview.
 - **H5P flashcards:** Dialog Cards for modules with at least three terms, when the content type is installed on the
   site.
 - **nbgrader assignments:** a notebook with solution markers becomes an assignment with the starter notebook, a rubric
-  and a hidden solution file. The Book shows the starter version without links to the original notebook. The attribution
-  links to the upstream file, which contains the solutions and stays public on GitHub.
+  and a hidden solution file. The Book shows the starter version. The attribution names the original
+  notebook and links to the repository, not to the file. The file contains the solutions and stays public on GitHub.
 
 ## Completion
 
@@ -72,7 +72,10 @@ one is complete.
 
 When enabled, each source has one competency framework and each module one competency, described by the learning
 objectives found in the file. The competencies are linked to the course and completed with the closing activity of the
-module.
+module, which needs *Chain sections with completion*. Courses built from the same files share the competencies.
+
+The person who requests the course needs the capability `moodle/competency:coursecompetencymanage` in the course, which
+editing teachers have by default. When an administrator hides the framework of a source, its modules are not linked.
 
 ## AI enrichment
 

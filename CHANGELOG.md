@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.4.4 (2026-12-24)
+
+### Fixed
+
+- "Map modules to competencies" links the modules of a new course to their competencies. Since the first release, the
+  setting had no effect.
+- "AI enrichment" writes the introductions of sections that combine sources, and draft questions for each module. Both
+  were missing as well. **If this setting is on, titles and text of the modules are now sent to the AI provider of the
+  site.** Turn it off if you do not want that.
+- When one of the last steps of a course fails, the request ends with a warning instead of an error.
+
+### Changed
+
+- Competencies are linked only when the person who requested the course may manage the competencies of the course, and
+  only when the framework is visible.
+
+Courses built earlier are not changed.
+
+## 0.4.3 (2026-12-23)
+
+### Security
+
+- The attribution of nbgrader assignments names the notebook, but no longer links to it: the upstream file holds the
+  solutions. The repository, the commit and the licence are still given. Version 0.4.2 had removed only the notebook
+  buttons.
+- After the upgrade, a background task removes these links from generated Books, assignments, quizzes, questions,
+  glossary entries and section texts. H5P flashcards built earlier keep the address in their licence details; delete
+  and rebuild them if that matters.
+
 ## 0.4.2 (2026-12-23)
 
 ### Security

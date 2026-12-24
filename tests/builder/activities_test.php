@@ -140,7 +140,20 @@ final class activities_test extends \advanced_testcase {
         $content = implode('', $DB->get_fieldset_select('book_chapters', 'content', 'bookid = ?', [$book->id]));
         $this->assertStringContainsString('NotImplementedError', $content);
         $this->assertStringNotContainsString('sum(values)', $content);
-        // No buttons that lead to the upstream notebook with the solutions, and a note for the teacher.
+        // Nothing a student can open leads to the upstream notebook with the solutions, and the teacher gets a note.
+        $this->assertStringContainsString('module/uebung.ipynb', $content);
+        $texts = array_merge(
+            [$content],
+            $DB->get_fieldset('book', 'intro', ['course' => $course->id]),
+            $DB->get_fieldset('assign', 'intro', ['course' => $course->id]),
+            $DB->get_fieldset('quiz', 'intro', ['course' => $course->id]),
+            $DB->get_fieldset('question', 'generalfeedback', [])
+        );
+        foreach ($texts as $text) {
+            $this->assertDoesNotMatchRegularExpression('~href="[^"]*uebung\.ipynb~', $text);
+        }
+        // Other files keep their link.
+        $this->assertMatchesRegularExpression('~href="[^"]*ausgaben\.ipynb~', implode('', $texts));
         $this->assertStringNotContainsString('local-oercourses-notebooklinks', $content);
         $this->assertStringContainsString(
             get_string('warningsolutionpublic', 'local_oercourses', 'Übung: Mittelwert'),
