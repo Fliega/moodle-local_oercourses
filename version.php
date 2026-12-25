@@ -26,8 +26,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'local_oercourses';
-$plugin->version = 2026122400;
+$plugin->version = 2026122500;
 $plugin->requires = 2024100700;
 $plugin->supported = [405, 503];
 $plugin->maturity = MATURITY_ALPHA;
-$plugin->release = '0.4.4';
+$plugin->release = '0.4.5';

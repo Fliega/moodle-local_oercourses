@@ -103,13 +103,17 @@ class course_builder implements \renderable, \templatable {
 
         $spdx = array_values(array_unique(array_map(fn($i) => (string)$i->licensespdx, $items)));
         $license = license_gatekeeper::resolve($spdx);
-        $errors = $this->check['errors'] ?? [];
+        $errors = array_map([\local_oercourses\helper::class, 'plain'], $this->check['errors'] ?? []);
         $needsdisclaimer = (bool)get_config('local_oercourses', 'requiredisclaimer')
             && (bool)array_filter($items, fn($i) => $i->origin === \local_oercourses\source\registry::ORIGIN_CUSTOM);
 
         $categories = [];
         foreach ($this->categories as $id => $name) {
-            $categories[] = ['id' => $id, 'name' => $name, 'selected' => $id === $this->categoryid];
+            $categories[] = [
+                'id' => $id,
+                'name' => \local_oercourses\helper::plain($name),
+                'selected' => $id === $this->categoryid,
+            ];
         }
         $difficulties = [];
         foreach ([code_analyzer::BEGINNER, code_analyzer::INTERMEDIATE, code_analyzer::ADVANCED] as $level) {
@@ -119,7 +123,11 @@ class course_builder implements \renderable, \templatable {
         $sources = [];
         foreach (catalogue::sources() as $id => $name) {
             $selected = (int)($this->filters['source'] ?? 0) === (int)$id;
-            $sources[] = ['value' => $id, 'label' => format_string($name), 'selected' => $selected];
+            $sources[] = [
+                'value' => $id,
+                'label' => \local_oercourses\helper::plain(format_string($name)),
+                'selected' => $selected,
+            ];
         }
         $frameworks = [];
         foreach (catalogue::frameworks() as $framework) {
@@ -133,7 +141,7 @@ class course_builder implements \renderable, \templatable {
         $unindexed = [];
         if ($missing && ($q !== '' || !$search['total'])) {
             foreach (catalogue::unindexed_matches($q) as $source) {
-                $unindexed[] = ['name' => format_string($source->name)];
+                $unindexed[] = ['name' => \local_oercourses\helper::plain(format_string($source->name))];
             }
         }
         $canindex = has_capability('local/oercourses:managesources', \context_system::instance());
@@ -206,8 +214,8 @@ class course_builder implements \renderable, \templatable {
         $frameworks = array_filter(array_map('trim', explode(',', (string)$row->frameworks)));
         return [
             'id' => (int)$row->id,
-            'title' => format_string($row->moduletitle),
-            'source' => format_string($row->sourcename),
+            'title' => \local_oercourses\helper::plain(format_string($row->moduletitle)),
+            'source' => \local_oercourses\helper::plain(format_string($row->sourcename)),
             'repository' => $row->repoowner . '/' . $row->reponame,
             'path' => $row->filepath,
             'notebook' => $row->filetype === 'ipynb',

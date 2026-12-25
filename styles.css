@@ -144,6 +144,13 @@
     border-radius: 0.5rem;
 }
 
+/* The columns are stacked here, and a wider gutter reaches over the edge of a phone. */
+@media (max-width: 991.98px) {
+    :is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-builder {
+        --bs-gutter-x: 1rem;
+    }
+}
+
 :is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-builder .form-label {
     display: block;
     margin-bottom: 0.25rem;

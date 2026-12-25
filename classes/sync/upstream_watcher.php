@@ -190,12 +190,12 @@ class upstream_watcher {
         $modinfo = get_fast_modinfo($course);
         foreach ($modules as $module) {
             $cm = $modinfo->get_cms()[$module->cmid] ?? null;
-            $titles[] = $cm ? $cm->get_formatted_name() : $module->filepath;
+            $titles[] = $cm ? \local_oercourses\helper::plain($cm->get_formatted_name()) : $module->filepath;
         }
         $url = new \moodle_url('/local/oercourses/updates.php', ['id' => $courseid]);
         $a = (object)[
-            'course' => format_string($course->fullname, true, ['context' => $context]),
-            'source' => format_string($source->name),
+            'course' => \local_oercourses\helper::plain(format_string($course->fullname, true, ['context' => $context])),
+            'source' => \local_oercourses\helper::plain(format_string($source->name)),
             'count' => count($modules),
             'modules' => implode(', ', $titles),
             'url' => $url->out(false),

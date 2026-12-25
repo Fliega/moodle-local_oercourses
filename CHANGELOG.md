@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.5 (2026-12-25)
+
+### Fixed
+
+- The page with updates of the sources no longer ends with an error when the course is hidden or the login has expired.
+- On Moodle 4.5, managers without site configuration find the source registry and the course builder in the administration
+  menu.
+- Names with characters such as `&` are shown correctly on the pages and in messages.
+- The course builder fits the screen of a phone.
+
 ## 0.4.4 (2026-12-24)
 
 ### Fixed

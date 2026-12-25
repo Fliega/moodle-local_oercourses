@@ -115,6 +115,7 @@ final class upstream_test extends \advanced_testcase {
         $this->client->commit = str_repeat('b', 40);
         $this->client->files['kurs/a.md'] = "# Kapitel A\n\n## Einleitung\n\nZweite Fassung.";
         unset($this->client->files['kurs/b.md']);
+        $DB->set_field('course', 'fullname', 'Biology & Chemistry', ['id' => $course->id]);
 
         $messages = $this->redirectMessages();
         $events = $this->redirectEvents();
@@ -131,6 +132,8 @@ final class upstream_test extends \advanced_testcase {
         $this->assertEquals($teacher->id, $sent[0]->useridto);
         $this->assertSame('upstreamchanged', $sent[0]->eventtype);
         $this->assertStringContainsString('Kapitel A', $sent[0]->fullmessage);
+        $this->assertStringContainsString('Biology & Chemistry', $sent[0]->subject);
+        $this->assertStringContainsString('Biology & Chemistry', $sent[0]->fullmessage);
         $changed = array_values(array_filter($events->get_events(), fn($e) => $e instanceof upstream_changed));
         $this->assertCount(1, $changed);
         $this->assertSame(0, (int)$changed[0]->userid);

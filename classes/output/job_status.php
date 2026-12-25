@@ -58,7 +58,7 @@ class job_status implements \renderable, \templatable {
             job_manager::STATUS_COMPLETED => 'success', job_manager::STATUS_FAILED => 'danger'];
         $warnings = array_values(array_filter(explode("\n", (string)$job->message)));
         return [
-            'fullname' => format_string($manifest['fullname'] ?? ''),
+            'fullname' => \local_oercourses\helper::plain(format_string($manifest['fullname'] ?? '')),
             'shortname' => $manifest['shortname'] ?? '',
             'modules' => $modules,
             'sections' => count($manifest['sections'] ?? []),
@@ -70,7 +70,7 @@ class job_status implements \renderable, \templatable {
             'failed' => $job->status === job_manager::STATUS_FAILED,
             'courseurl' => $job->courseid ? (new \moodle_url('/course/view.php', ['id' => $job->courseid]))->out(false) : null,
             'license' => $job->resolvedlicense,
-            'warnings' => array_map(fn($w) => ['text' => $w], $warnings),
+            'warnings' => array_map(fn($w) => ['text' => \local_oercourses\helper::plain($w)], $warnings),
             'haswarnings' => (bool)$warnings,
             'builderurl' => (new \moodle_url('/local/oercourses/builder.php', ['categoryid' => $job->categoryid]))->out(false),
         ];
