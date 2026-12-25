@@ -26,6 +26,10 @@
 defined('MOODLE_INTERNAL') || die();
 
 if ($hassiteconfig || has_capability('local/oercourses:managesources', context_system::instance())) {
+    // In Moodle 4.5, this category exists for administrators only, but managers need the pages below.
+    if (!$ADMIN->locate('localplugins')) {
+        $ADMIN->add('modules', new admin_category('localplugins', new lang_string('localplugins')));
+    }
     $ADMIN->add('localplugins', new admin_category(
         'local_oercourses',
         new lang_string('pluginname', 'local_oercourses')
@@ -238,6 +242,10 @@ if ($hassiteconfig || has_capability('local/oercourses:managesources', context_s
 }
 
 if ($hassiteconfig || has_capability('local/oercourses:generatecourses', context_system::instance())) {
+    // In Moodle 4.5, this category exists for administrators only, but managers need the pages below.
+    if (!$ADMIN->locate('localplugins')) {
+        $ADMIN->add('modules', new admin_category('localplugins', new lang_string('localplugins')));
+    }
     if (!$ADMIN->locate('local_oercourses')) {
         $ADMIN->add('localplugins', new admin_category('local_oercourses', new lang_string('pluginname', 'local_oercourses')));
     }

@@ -78,11 +78,11 @@ class course_updates implements \renderable, \templatable {
             }
             $canupdate = $outdated && $source && registry::is_usable($source);
             $modules[] = [
-                'name' => $cm->get_formatted_name(),
+                'name' => \local_oercourses\helper::plain($cm->get_formatted_name()),
                 'url' => $cm->url ? $cm->url->out(false) : null,
                 'hidden' => !$cm->visible,
-                'section' => $modinfo->get_section_info($cm->sectionnum)->name ?: get_section_name($this->course, $cm->sectionnum),
-                'source' => $source ? format_string($source->name) : '-',
+                'section' => \local_oercourses\helper::plain(get_section_name($this->course, $cm->sectionnum)),
+                'source' => $source ? \local_oercourses\helper::plain(format_string($source->name)) : '-',
                 'filepath' => $row->filepath,
                 'commit' => substr($row->commitsha, 0, 7),
                 'latest' => $row->latestsha ? substr($row->latestsha, 0, 7) : null,

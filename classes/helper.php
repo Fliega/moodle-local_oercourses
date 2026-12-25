@@ -101,4 +101,14 @@ final class helper {
         }
         return (int)$USER->id;
     }
+
+    /**
+     * Plain text of a value that was escaped for HTML, for templates and messages that need it unescaped.
+     *
+     * @param string $html Escaped text, such as the result of format_string()
+     * @return string
+     */
+    public static function plain(string $html): string {
+        return html_entity_decode($html, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
 }

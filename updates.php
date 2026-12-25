@@ -34,12 +34,12 @@ $action = optional_param('action', '', PARAM_ALPHA);
 $syncid = optional_param('sync', 0, PARAM_INT);
 
 $course = get_course($id);
+$PAGE->set_url('/local/oercourses/updates.php', ['id' => $course->id]);
 require_login($course);
 $context = context_course::instance($course->id);
 require_capability('moodle/course:manageactivities', $context);
 
 $url = new moodle_url('/local/oercourses/updates.php', ['id' => $course->id]);
-$PAGE->set_url($url);
 $PAGE->set_context($context);
 $PAGE->set_pagelayout('incourse');
 $title = get_string('courseupdates', 'local_oercourses');
