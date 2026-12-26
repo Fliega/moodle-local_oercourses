@@ -51,6 +51,18 @@ class github_client {
     /** @var int Largest tree listing accepted, in bytes. GitHub truncates trees at 100,000 entries or 7 MB. */
     public const MAX_TREE = 8 * 1024 * 1024;
 
+    /** @var int After this many failures in a row, GitHub counts as unreachable for a while. */
+    public const MAX_FAILURES = 3;
+
+    /** @var int Seconds without requests after repeated failures, so a hanging server cannot hold up cron. */
+    public const PAUSE = 60;
+
+    /** @var int Requests in a row that got no answer, in this process. */
+    private static int $failures = 0;
+
+    /** @var int No requests before this time. */
+    private static int $pauseduntil = 0;
+
     /** @var string Pattern for owner and repository names accepted by GitHub. */
     public const NAME_PATTERN = '/^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,99})$/';
 
@@ -122,7 +134,7 @@ class github_client {
      * @throws \moodle_exception
      */
     public function resolve_commit(string $owner, string $repo, string $branch): ?string {
-        $data = $this->get_json($owner, $repo, 'commits/' . rawurlencode($branch), []);
+        $data = $this->get_json($owner, $repo, 'commits/' . rawurlencode($branch), [], self::MAX_RESPONSE, [422]);
         $sha = is_array($data) ? ($data['sha'] ?? null) : null;
         return is_string($sha) && preg_match('/^[0-9a-f]{40}$/', $sha) ? $sha : null;
     }
@@ -241,6 +253,7 @@ class github_client {
      * @param string $path Endpoint below /repos/{owner}/{repo}/
      * @param array $params Query parameters
      * @param int $maxbytes Largest response accepted
+     * @param int[] $missing Further status codes that mean "does not exist": GitHub answers 422 for unknown branches
      * @return array|null Decoded JSON, or null on 404
      * @throws \moodle_exception
      */
@@ -249,7 +262,8 @@ class github_client {
         string $repo,
         string $path,
         array $params,
-        int $maxbytes = self::MAX_RESPONSE
+        int $maxbytes = self::MAX_RESPONSE,
+        array $missing = []
     ): ?array {
         self::require_name($owner, $repo);
 
@@ -270,7 +284,8 @@ class github_client {
         $data = json_decode($body, true);
 
         // The PHPUnit curl mock always reports 200, so a "Not Found" body is treated as 404 as well.
-        if ($code === 404 || (is_array($data) && ($data['message'] ?? null) === 'Not Found' && !isset($data['sha']))) {
+        $notfound = is_array($data) && ($data['message'] ?? null) === 'Not Found' && !isset($data['sha']);
+        if ($code === 404 || in_array($code, $missing, true) || $notfound) {
             return null;
         }
         // GitHub answers 403 or 429 with a "rate limit" message when the limit is hit; other 403s are refusals.
@@ -285,6 +300,53 @@ class github_client {
     }
 
     /**
+     * Sends a GET request and keeps count of failures, so that callers with many files do not wait for each of them.
+     *
+     * @param string $url Absolute URL on an allowed host
+     * @param array $headers Request headers
+     * @param int $maxbytes Largest response accepted
+     * @return array{0: string, 1: int} Body and HTTP status
+     * @throws outage_exception When GitHub does not answer or did not answer several times just now
+     * @throws \moodle_exception
+     */
+    protected function request(string $url, array $headers, int $maxbytes): array {
+        if (self::is_paused()) {
+            throw new outage_exception();
+        }
+        try {
+            [$body, $code] = $this->send($url, $headers, $maxbytes);
+            if ($code >= 500) {
+                throw new outage_exception('HTTP ' . $code);
+            }
+        } catch (outage_exception $e) {
+            if (!$e->slow && ++self::$failures >= self::MAX_FAILURES) {
+                self::$failures = 0;
+                self::$pauseduntil = time() + self::PAUSE;
+            }
+            throw $e;
+        }
+        self::$failures = 0;
+        return [$body, $code];
+    }
+
+    /**
+     * Whether no requests are sent at the moment, because GitHub did not answer several times in a row.
+     *
+     * @return bool
+     */
+    public static function is_paused(): bool {
+        return time() < self::$pauseduntil;
+    }
+
+    /**
+     * Forgets earlier failures. Tests use it to start clean.
+     */
+    public static function forget_failures(): void {
+        self::$failures = 0;
+        self::$pauseduntil = 0;
+    }
+
+    /**
      * Sends a GET request through Moodle's curl wrapper with timeouts, a size limit and HTTPS only.
      *
      * @param string $url Absolute URL on an allowed host
@@ -293,7 +355,7 @@ class github_client {
      * @return array{0: string, 1: int} Body and HTTP status
      * @throws \moodle_exception
      */
-    protected function request(string $url, array $headers, int $maxbytes): array {
+    protected function send(string $url, array $headers, int $maxbytes): array {
         $host = parse_url($url, PHP_URL_HOST);
         if (!in_array($host, self::HOSTS, true)) {
             throw new \coding_exception('Host not allowed: ' . $host);
@@ -318,7 +380,7 @@ class github_client {
             throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'response too large');
         }
         if ($curl->get_errno()) {
-            throw new \moodle_exception('errorupstream', 'local_oercourses', '', $curl->error);
+            throw new outage_exception((string)$curl->error, ($curl->get_info()['size_download'] ?? 0) > 0);
         }
         if (!is_string($body) || strlen($body) > $maxbytes) {
             throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'response too large');

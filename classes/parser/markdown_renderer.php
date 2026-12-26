@@ -70,13 +70,13 @@ class markdown_renderer {
     /**
      * Turns Sphinx and MyST roles used by book projects into plain text.
      *
-     * ":label:`x`" lines are dropped, ":cite:`a,b`" becomes "[a, b]" and other roles keep their text.
+     * ":label:`x`" and ":eqlabel:`x`" lines are dropped, ":cite:`a,b`" becomes "[a, b]" and other roles keep their text.
      *
      * @param string $markdown Markdown
      * @return string
      */
     public static function strip_roles(string $markdown): string {
-        $labels = '/^[ \t]*:(label|width|begin_tab|end_tab)(:\x60[^\x60]*\x60)?[ \t]*(?:\r\n|\n|\r)?/m';
+        $labels = '/^[ \t]*:(label|eqlabel|width|begin_tab|end_tab)(:\x60[^\x60]*\x60)?[ \t]*(?:\r\n|\n|\r)?/m';
         $markdown = preg_replace($labels, '', $markdown);
         $markdown = preg_replace_callback('/:(cite|citet|citep):\x60([^\x60]+)\x60/', fn(array $m): string =>
             '[' . str_replace(',', ', ', $m[2]) . ']', $markdown);
@@ -140,6 +140,46 @@ class markdown_renderer {
             $out .= $part;
         }
         return [$out, $formulas];
+    }
+
+    /**
+     * Removes HTML tags from a text, but keeps comparisons such as "p<0.05", at which strip_tags() cuts the text off.
+     *
+     * @param string $text Text
+     * @return string Text without tags, not escaped
+     */
+    public static function strip_html(string $text): string {
+        return preg_replace('~<!--.*?-->|</?[a-z][^<>]*>~is', '', $text);
+    }
+
+    /**
+     * Leaves the plain formula in text alternatives and titles.
+     *
+     * The MathJax filter puts tags around every marked formula, also inside of an attribute, which breaks the image off
+     * and shows the rest of its description as text.
+     *
+     * @param string $html HTML
+     * @return string
+     */
+    public static function plain_attributes(string $html): string {
+        return preg_replace_callback('/<[a-z][^<>]*>/i', static function (array $tag): string {
+            return preg_replace_callback(
+                '/(\s(?:alt|title)=)("[^"]*"|\'[^\']*\')/i',
+                static fn(array $m): string => $m[1] . preg_replace('/\\\\\((.*?)\\\\\)/s', '$1', $m[2]),
+                $tag[0]
+            );
+        }, $html);
+    }
+
+    /**
+     * Repairs a chapter stored by a version before 0.4.6: labels of formulas and formulas in descriptions of images.
+     *
+     * @param string $html Stored HTML
+     * @return string
+     */
+    public static function repair_stored(string $html): string {
+        $html = preg_replace('~<p>\s*:eqlabel:<code>[^<]*</code>\s*</p>\s*|:eqlabel:<code>[^<]*</code>\s?~', '', $html);
+        return self::plain_attributes($html);
     }
 
     /**

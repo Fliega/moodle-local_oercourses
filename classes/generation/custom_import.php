@@ -86,7 +86,7 @@ class custom_import {
         if ($scan['status'] !== license_gatekeeper::STATUS_APPROVED) {
             throw new \moodle_exception('errorcustomlicense', 'local_oercourses', '', (object)[
                 'license' => $scan['spdx'] ?? get_string('licensenone', 'local_oercourses'),
-                'reason' => $scan['reason'],
+                'reason' => get_string('reason' . $scan['reason'], 'local_oercourses'),
             ]);
         }
 

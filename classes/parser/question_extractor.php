@@ -48,7 +48,7 @@ class question_extractor {
         }
         foreach ($matches as $m) {
             $term = trim(rtrim($m[1], ':'));
-            $definition = trim(strip_tags(markdown_renderer::strip_roles($m[2])));
+            $definition = trim(markdown_renderer::strip_html(markdown_renderer::strip_roles($m[2])));
             $key = \core_text::strtolower($term);
             if ($definition !== '' && !isset($terms[$key])) {
                 $terms[$key] = ['term' => $term, 'definition' => $definition];
@@ -184,7 +184,7 @@ class question_extractor {
                 continue;
             }
             if (preg_match('/^\s{0,3}(?:\d+[.)]|[-*+])\s+(.+)$/', $line, $m)) {
-                $text = trim(strip_tags(markdown_renderer::strip_roles(preg_replace(
+                $text = trim(markdown_renderer::strip_html(markdown_renderer::strip_roles(preg_replace(
                     '/\[([^\]]*)\]\([^)]*\)/',
                     '$1',
                     str_replace(['**', '__', "\x60"], '', $m[1])

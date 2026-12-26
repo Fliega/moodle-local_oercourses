@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.4.6 (2026-12-26)
+
+### Fixed
+
+- Cron no longer hangs for minutes when GitHub is slow, refuses connections or does not answer. After three requests
+  without an answer, all tasks of the plugin pause for a minute, one run of the index takes about a minute at most, and
+  the next run continues where it stopped. Files that could not be read during an outage are read again; before, they
+  were missing from the search until their repository changed.
+- A course requested during an outage waits and is built when GitHub answers again. Before, the request failed after
+  minutes and left an empty course that kept the short name. Requests that were lost while the plugin was turned off or
+  the server restarted end with a message instead of waiting for ever.
+- An AI service that is down, breaks the connection or never answers no longer stops a course: requests end after three
+  minutes, after two failures the course is finished without AI texts, and the request says so.
+- Images whose description contains a formula were shown with the rest of the description as text next to them, and
+  labels of formulas (`:eqlabel:`) appeared in Books made from Dive into Deep Learning. A background task repairs the
+  Books built earlier.
+- An update of a Book that was interrupted, for example by a time limit, left the Book empty.
+- In a copied or restored course, Books that nobody had edited counted as edited when they contained links to other
+  modules, so updates only added hidden copies.
+- Titles, definitions, learning objectives and AI texts were cut off at a comparison such as "p<0.05".
+- Teachers were told that a file had been removed upstream when GitHub only shortened the list of files.
+- The reason why a repository is refused is a sentence and no longer a code word.
+- Long file paths pushed the "Add to course" buttons over the edge of a phone.
+- Managers without site configuration no longer get a link to the settings, which they could not open.
+
 ## 0.4.5 (2026-12-25)
 
 ### Fixed

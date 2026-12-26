@@ -20,6 +20,7 @@ namespace local_oercourses\builder;
 
 use local_oercourses\parser\accessibility_fixer;
 use local_oercourses\parser\document;
+use local_oercourses\parser\markdown_renderer;
 use local_oercourses\source\github_client;
 
 defined('MOODLE_INTERNAL') || die();
@@ -110,6 +111,7 @@ class book_builder {
      *
      * Only for Books nobody edited: the caller compares {@see self::content_hash()} with the stored hash first.
      * A Book has no grades, so replacing its chapters never touches student records.
+     * The old chapters go last: loading the images can take long, and an interrupted update must not leave an empty Book.
      *
      * @param int $cmid Book course module id
      * @param document $document Parsed document of the newer version
@@ -132,20 +134,26 @@ class book_builder {
         $book = $DB->get_record('book', ['id' => $cm->instance], '*', MUST_EXIST);
         $context = \context_module::instance($cmid);
 
-        foreach ($DB->get_records('book_chapters', ['bookid' => $book->id], 'pagenum') as $chapter) {
-            $DB->delete_records('book_chapters', ['id' => $chapter->id]);
-            $event = \mod_book\event\chapter_deleted::create_from_chapter($book, $context, $chapter);
-            $event->add_record_snapshot('book_chapters', $chapter);
-            $event->trigger();
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            $old = $DB->get_records('book_chapters', ['bookid' => $book->id], 'pagenum');
+            $result = $this->write_chapters($book, $context, $document, $source, $sha, $path, $modules);
+            foreach ($old as $chapter) {
+                $DB->delete_records('book_chapters', ['id' => $chapter->id]);
+                get_file_storage()->delete_area_files($context->id, 'mod_book', 'chapter', $chapter->id);
+                $event = \mod_book\event\chapter_deleted::create_from_chapter($book, $context, $chapter);
+                $event->add_record_snapshot('book_chapters', $chapter);
+                $event->trigger();
+            }
+            $DB->update_record('book', (object)[
+                'id' => $book->id,
+                'intro' => attribution::footer($source, $sha, $path, !$document->assignment),
+                'timemodified' => time(),
+            ]);
+            $transaction->allow_commit();
+        } catch (\Throwable $e) {
+            $transaction->rollback($e);
         }
-        get_file_storage()->delete_area_files($context->id, 'mod_book', 'chapter');
-        $DB->update_record('book', (object)[
-            'id' => $book->id,
-            'intro' => attribution::footer($source, $sha, $path, !$document->assignment),
-            'timemodified' => time(),
-        ]);
-
-        $result = $this->write_chapters($book, $context, $document, $source, $sha, $path, $modules);
         rebuild_course_cache((int)$cm->course, true);
         return ['cmid' => $cmid, 'instance' => (int)$book->id] + $result;
     }
@@ -197,6 +205,7 @@ class book_builder {
 
             $html = accessibility_fixer::fill_alt($chapterdata['html']);
             $html = $localizer->localise($html, $context, 'mod_book', 'chapter', (int)$chapter->id);
+            $html = markdown_renderer::plain_attributes($html);
             // Book shows chapters without cleaning them. This has to stay the last change to the repository's HTML:
             // the steps before work on text and can alter the structure of the markup.
             $html = clean_text($html, FORMAT_HTML);

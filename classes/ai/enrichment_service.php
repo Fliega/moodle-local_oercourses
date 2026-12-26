@@ -20,6 +20,7 @@ namespace local_oercourses\ai;
 
 use local_oercourses\builder\attribution;
 use local_oercourses\builder\question_bank_builder;
+use local_oercourses\parser\markdown_renderer;
 
 /**
  * Optional enrichment through the Moodle AI subsystem.
@@ -37,6 +38,15 @@ use local_oercourses\builder\question_bank_builder;
 class enrichment_service {
     /** @var int Longest excerpt of a module sent to the provider, in characters. */
     private const MAX_EXCERPT = 6000;
+
+    /** @var int Longest wait for one answer, in seconds. The AI subsystem has no limit of its own. */
+    private const MAX_SECONDS = 180;
+
+    /** @var int Failed requests in a row after which this build no longer asks the provider. */
+    private const MAX_FAILURES = 2;
+
+    /** @var int Failed requests in a row. */
+    private int $failures = 0;
 
     /** @var \context Context the actions run in. */
     private \context $context;
@@ -80,18 +90,42 @@ class enrichment_service {
     }
 
     /**
+     * Whether the provider stopped answering during this build.
+     *
+     * @return bool
+     */
+    public function has_failed(): bool {
+        return $this->failures >= self::MAX_FAILURES;
+    }
+
+    /**
      * Sends a prompt.
      *
      * @param string $prompt Prompt
      * @return string|null Generated text, or null when the provider failed
      */
     protected function generate(string $prompt): ?string {
-        $action = new \core_ai\aiactions\generate_text($this->context->id, $this->userid, $prompt);
-        $response = self::manager()->process_action($action);
-        if (!$response->get_success()) {
-            debugging('local_oercourses: AI action failed: ' . $response->get_errormessage(), DEBUG_DEVELOPER);
+        if ($this->has_failed()) {
             return null;
         }
+        $action = new \core_ai\aiactions\generate_text($this->context->id, $this->userid, $prompt);
+        // A server that accepts the request and never answers would otherwise hold the background task for ever.
+        $client = \core\di::get(\core\http_client::class);
+        \core\di::set(\core\http_client::class, new \core\http_client(['timeout' => self::MAX_SECONDS]));
+        try {
+            $response = self::manager()->process_action($action);
+            $error = $response->get_success() ? null : $response->get_errormessage();
+        } catch (\Exception $e) {
+            $error = $e->getMessage();
+        } finally {
+            \core\di::set(\core\http_client::class, $client);
+        }
+        if ($error !== null) {
+            $this->failures++;
+            debugging('local_oercourses: AI action failed: ' . $error, DEBUG_DEVELOPER);
+            return null;
+        }
+        $this->failures = 0;
         $text = trim((string)($response->get_response_data()['generatedcontent'] ?? ''));
         return $text === '' ? null : $text;
     }
@@ -120,7 +154,7 @@ class enrichment_service {
             ) . ' (' . s($module['source']->licensespdx) . ')';
         }
         return self::wrap(
-            \html_writer::tag('p', s(\core_text::substr(strip_tags($text), 0, 1500))),
+            \html_writer::tag('p', s(\core_text::substr(markdown_renderer::strip_html($text), 0, 1500))),
             implode(', ', $sources)
         );
     }

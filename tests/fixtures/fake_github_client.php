@@ -36,6 +36,12 @@ class fake_github_client extends \local_oercourses\source\github_client {
     /** @var string[] Paths downloaded, in order. */
     public array $downloads = [];
 
+    /** @var bool Whether the file list is cut, as GitHub does for very large repositories. */
+    public bool $truncated = false;
+
+    /** @var array<string, \Throwable> Path => error thrown instead of the content. */
+    public array $errors = [];
+
     /**
      * Constructor.
      *
@@ -70,7 +76,7 @@ class fake_github_client extends \local_oercourses\source\github_client {
         foreach ($this->files as $path => $content) {
             $files[$path] = ['sha' => sha1($content), 'size' => strlen($content)];
         }
-        return ['files' => $files, 'truncated' => false];
+        return ['files' => $files, 'truncated' => $this->truncated];
     }
 
     /**
@@ -85,6 +91,9 @@ class fake_github_client extends \local_oercourses\source\github_client {
      */
     public function fetch_raw(string $owner, string $repo, string $sha, string $path, int $maxbytes): ?string {
         $this->downloads[] = $path;
+        if (isset($this->errors[$path])) {
+            throw $this->errors[$path];
+        }
         return $this->files[$path] ?? null;
     }
 }

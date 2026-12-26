@@ -27,7 +27,7 @@
     * cards - List of status, label, count and colour
     * hasreview - Whether sources wait for review
     * pluginenabled - Whether the plugin is enabled
-    * settingsurl - Link to the plugin settings
+    * settingsurl - Link to the plugin settings, null without the right to open them
 
     Example context (json):
     {
@@ -49,7 +49,7 @@
     {{^pluginenabled}}
         <div class="alert alert-warning" role="alert">
             {{#str}} plugindisablednotice, local_oercourses {{/str}}
-            <a href="{{settingsurl}}" class="alert-link">{{#str}} settings {{/str}}</a>
+            {{#settingsurl}}<a href="{{settingsurl}}" class="alert-link">{{#str}} settings {{/str}}</a>{{/settingsurl}}
         </div>
     {{/pluginenabled}}
     <p class="mb-2">{{#str}} registrytotals, local_oercourses, { "total": {{total}}, "enabled": {{enabledcount}} } {{/str}}</p>

@@ -171,6 +171,11 @@
     background-color: var(--bs-light, var(--light, #f8f9fa));
 }
 
+/* Paths of files have no spaces and would push the buttons over the edge of a phone. */
+.local-oercourses-builder code {
+    overflow-wrap: anywhere;
+}
+
 /* Code cells of generated Books. */
 .local-oercourses-cell {
     margin: 1rem 0;

@@ -70,7 +70,9 @@ class registry_summary implements \renderable, \templatable {
             'cards' => $cards,
             'hasreview' => $this->counts['review'] > 0,
             'pluginenabled' => $this->enabled,
-            'settingsurl' => (new \moodle_url('/admin/settings.php', ['section' => 'local_oercourses_settings']))->out(false),
+            // Managers of the registry do not always have the right to open the settings.
+            'settingsurl' => has_capability('moodle/site:config', \context_system::instance())
+                ? (new \moodle_url('/admin/settings.php', ['section' => 'local_oercourses_settings']))->out(false) : null,
         ];
     }
 }

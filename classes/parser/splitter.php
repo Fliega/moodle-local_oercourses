@@ -158,9 +158,11 @@ class splitter {
     public static function plain(string $text): string {
         $text = preg_replace('/\{#[^}]*\}\s*$/', '', $text);
         $text = preg_replace('/!?\[([^\]]*)\]\([^)]*\)/', '$1', $text);
-        $text = strip_tags($text);
+        $text = markdown_renderer::strip_html($text);
         $text = preg_replace('/(\*\*|__|\*|_|\x60)(.+?)\1/', '$2', $text);
         $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        // Moodle cuts a name off at a "<" that has no space behind it.
+        $text = preg_replace('/<(?=\S)/', '< ', $text);
         return trim(preg_replace('/\s+/', ' ', $text));
     }
 }

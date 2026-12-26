@@ -47,6 +47,9 @@ class indexer {
         'translations', 'agents', 'claude', 'copilot-instructions', 'pull_request_template', 'issue_template', 'notice',
         'citation', 'authors', 'maintainers', 'governance', 'history', 'style_guide', 'styleguide'];
 
+    /** @var int Seconds one run may take before it stops and leaves the rest to the next one. */
+    public const MAX_SECONDS = 60;
+
     /** @var github_client Client. */
     private github_client $client;
 
@@ -64,11 +67,14 @@ class indexer {
      *
      * @param int $sourceid Source id
      * @param bool $force Re-read every file even when the commit did not change
+     * @param int $since Start of a forced run that this one continues: files read after it are not read again
+     * @param int $maxseconds Time after which the run stops with the status "partial"; the files read so far stay
      * @return array{status: string, commit: ?string, added: int, updated: int, unchanged: int, removed: int, failed: int}
      * @throws \moodle_exception When the source cannot be indexed
      */
-    public function index(int $sourceid, bool $force = false): array {
+    public function index(int $sourceid, bool $force = false, int $since = 0, int $maxseconds = self::MAX_SECONDS): array {
         global $DB;
+        $started = hrtime(true);
 
         $source = registry::get($sourceid);
         $stats = ['status' => 'indexed', 'commit' => null, 'added' => 0, 'updated' => 0, 'unchanged' => 0, 'removed' => 0,
@@ -101,13 +107,19 @@ class indexer {
         $maxsize = self::max_file_size();
         $framework = (string)(get_config('local_oercourses', 'preferredframework') ?: 'pytorch');
         $now = time();
+        $complete = true;
         foreach ($files as $path => $blob) {
             $row = $bypath[$path] ?? null;
             unset($bypath[$path]);
-            if ($row && !$force && $row->blobsha === $blob['sha']) {
+            $isread = !$force || ($since && $row && $row->lastsynced >= $since);
+            if ($row && $isread && $row->blobsha === $blob['sha']) {
                 $DB->update_record(self::TABLE, (object)['id' => $row->id, 'commitsha' => $sha, 'lastsynced' => $now]);
                 $stats['unchanged']++;
                 continue;
+            }
+            if ($stats['added'] + $stats['updated'] > 0 && hrtime(true) - $started > $maxseconds * 1e9) {
+                $stats['status'] = 'partial';
+                return $stats;
             }
             try {
                 $content = $this->client->fetch_raw($source->repoowner, $source->reponame, $sha, $path, $maxsize);
@@ -116,9 +128,10 @@ class indexer {
                 }
                 $record = self::describe($path, $content, $framework);
             } catch (\moodle_exception $e) {
-                if ($e->errorcode === 'errorratelimit') {
+                if ($e->errorcode === 'errorratelimit' || github_client::is_paused()) {
                     throw $e;
                 }
+                $complete = $complete && !$e instanceof outage_exception;
                 debugging(
                     "local_oercourses: {$source->repoowner}/{$source->reponame}/{$path} skipped: " . $e->getMessage(),
                     DEBUG_DEVELOPER
@@ -142,12 +155,14 @@ class indexer {
         }
 
         // Files that disappeared upstream leave the index; generated courses keep their copy.
-        if ($bypath) {
+        if ($bypath && !$tree['truncated']) {
             $DB->delete_records_list(self::TABLE, 'id', array_map(fn($r) => $r->id, $bypath));
             $stats['removed'] = count($bypath);
         }
 
-        $DB->update_record(registry::TABLE, (object)['id' => $source->id, 'commitsha' => $sha, 'lastindexed' => $now]);
+        // Without the commit, the next run looks for the files again that could not be fetched this time.
+        $DB->update_record(registry::TABLE, (object)['id' => $source->id, 'commitsha' => $complete ? $sha : null,
+            'lastindexed' => $now]);
         source_indexed::fire($source, [
             'commit' => $sha,
             'added' => $stats['added'],
@@ -202,7 +217,7 @@ class indexer {
         $parts[] = implode(' ', code_analyzer::modules(implode("\n", $document->code)));
         $words = [];
         foreach ($parts as $part) {
-            $part = \core_text::strtolower(strip_tags((string)$part));
+            $part = \core_text::strtolower(\local_oercourses\parser\markdown_renderer::strip_html((string)$part));
             foreach (preg_split('/[^\p{L}\p{N}+#\-]+/u', $part, -1, PREG_SPLIT_NO_EMPTY) as $word) {
                 if (\core_text::strlen($word) > 2) {
                     $words[$word] = true;
@@ -265,10 +280,15 @@ class indexer {
      *
      * @param int $sourceid Source id
      * @param bool $force Re-read every file
+     * @param int $since Start of the forced run to continue, 0 for a new one
+     * @param int $delay Seconds to wait
      */
-    public static function queue(int $sourceid, bool $force = false): void {
+    public static function queue(int $sourceid, bool $force = false, int $since = 0, int $delay = 0): void {
         $task = new \local_oercourses\task\index_source();
-        $task->set_custom_data(['sourceid' => $sourceid, 'force' => $force]);
+        $task->set_custom_data(['sourceid' => $sourceid, 'force' => $force] + ($since ? ['since' => $since] : []));
+        if ($delay) {
+            $task->set_next_run_time(time() + $delay);
+        }
         \core\task\manager::queue_adhoc_task($task, true);
     }
 

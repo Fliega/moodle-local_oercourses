@@ -164,4 +164,30 @@ final class parsers_test extends \advanced_testcase {
         $this->assertNull(\local_oercourses\source\github_client::clean_path('../etc/passwd'));
         $this->assertNull(\local_oercourses\source\github_client::clean_path(''));
     }
+
+    /**
+     * Formulas in descriptions of images lose their marks, those in the text keep them; labels of formulas go.
+     */
+    public function test_plain_attributes(): void {
+        $html = markdown_renderer::plain_attributes(
+            markdown_renderer::to_html("Angle \$\\theta\$.\n\n![Angle \$\\theta\$ and \$x\$](a.svg)\n\n:eqlabel:\x60eq_a\x60\n")
+        );
+        $this->assertStringContainsString('<p>Angle \(\theta\).</p>', $html);
+        $this->assertStringContainsString('alt="Angle \theta and x"', $html);
+        $this->assertStringNotContainsString('eqlabel', $html);
+        $code = '<p>a &lt; b</p><pre><code>alt="\(x\)"</code></pre>';
+        $this->assertSame($code, markdown_renderer::plain_attributes($code));
+    }
+
+    /**
+     * Comparisons such as "p<0.05" do not cut off titles, definitions and objectives; tags still go.
+     */
+    public function test_comparisons_are_kept(): void {
+        $this->assertSame('p<0.05 and n<30', markdown_renderer::strip_html('p<0.05 <b>and</b><!-- x --> n<30<br/>'));
+        $this->assertSame('Samples with n< 30 in practice', splitter::plain('Samples with n<30 <em>in</em> practice'));
+        $terms = question_extractor::terms("**Significant**: a result with p<0.05 in the <b>test</b>\n");
+        $this->assertSame('a result with p<0.05 in the test', $terms[0]['definition']);
+        $objectives = question_extractor::objectives("## Learning objectives\n\n- Explain why p<0.05 is a convention\n");
+        $this->assertSame(['Explain why p<0.05 is a convention'], $objectives);
+    }
 }

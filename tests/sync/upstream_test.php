@@ -97,6 +97,51 @@ final class upstream_test extends \advanced_testcase {
     }
 
     /**
+     * Teachers are not told that a file is gone when GitHub only cut the list of files.
+     */
+    public function test_cut_file_list(): void {
+        $this->resetAfterTest();
+        $this->build_course();
+        $this->client->commit = str_repeat('b', 40);
+        $this->client->truncated = true;
+        unset($this->client->files['kurs/b.md']);
+        $this->assertSame(0, (new upstream_watcher($this->client))->check()['removed']);
+        $this->assertSame(upstream_watcher::STATUS_CURRENT, $this->row('kurs/b.md')->status);
+    }
+
+    /**
+     * An update that breaks off while it loads the images leaves the Book as it was, and works later.
+     */
+    public function test_interrupted_update(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+        $this->build_course();
+        $this->client->commit = str_repeat('b', 40);
+        $this->client->files['kurs/a.md'] = "# Kapitel A\n\n## Einleitung\n\nZweite Fassung.\n\n![Bild](x.png)";
+        (new upstream_watcher($this->client))->check();
+        $row = $this->row('kurs/a.md');
+        $bookid = (int)$DB->get_field('course_modules', 'instance', ['id' => $row->cmid]);
+        $before = $DB->get_records('book_chapters', ['bookid' => $bookid]);
+
+        $this->client->errors['kurs/x.png'] = new \Error('Out of memory');
+        try {
+            (new module_updater($this->client))->update((int)$row->id);
+            $this->fail('Expected an error');
+        } catch (\Error $e) {
+            $this->assertSame('Out of memory', $e->getMessage());
+        }
+        $this->assertEquals($before, $DB->get_records('book_chapters', ['bookid' => $bookid]));
+
+        $this->client->errors = [];
+        (new module_updater($this->client))->update((int)$row->id);
+        $contents = $DB->get_fieldset_select('book_chapters', 'content', 'bookid = ?', [$bookid]);
+        $this->assertCount(count($before), $contents);
+        $this->assertStringContainsString('Zweite Fassung', implode('', $contents));
+        $this->assertSame(book_builder::content_hash($bookid), $this->row('kurs/a.md')->contenthash);
+    }
+
+    /**
      * Changed, removed and unchanged files; one notification per new commit; updates and dismissals.
      */
     public function test_watch_update_dismiss(): void {

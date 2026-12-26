@@ -40,22 +40,30 @@ class backup_local_oercourses_plugin extends backup_local_plugin {
      * @return backup_plugin_element
      */
     protected function define_module_plugin_structure() {
+        global $DB;
+
         $plugin = $this->get_plugin_element();
         $wrapper = new backup_nested_element($this->get_recommended_name());
         $sync = new backup_nested_element('sync', ['id'], [
             'repourl', 'branch', 'filepath', 'commitsha', 'blobsha', 'itemtype', 'contenthash', 'custommodified',
-            'timecreated', 'timemodified',
+            'timecreated', 'timemodified', 'edited',
         ]);
 
         $plugin->add_child($wrapper);
         $wrapper->add_child($sync);
 
-        $sync->set_source_sql('
-            SELECT s.id, src.repourl, src.branch, s.filepath, s.commitsha, s.blobsha, s.itemtype, s.contenthash,
-                   s.custommodified, s.timecreated, s.timemodified
-              FROM {local_oercourses_sync} s
-              JOIN {local_oercourses_sources} src ON src.id = s.sourceid
-             WHERE s.cmid = ?', [backup::VAR_MODID]);
+        $rows = $DB->get_records_sql(
+            'SELECT s.*, src.repourl, src.branch
+               FROM {local_oercourses_sync} s
+               JOIN {local_oercourses_sources} src ON src.id = s.sourceid
+              WHERE s.cmid = ?',
+            [$this->task->get_moduleid()]
+        );
+        foreach ($rows as $row) {
+            // The hash cannot tell this in the copy: links to other modules get new numbers there.
+            $row->edited = (int)\local_oercourses\sync\upstream_watcher::is_modified($row);
+        }
+        $sync->set_source_array(array_values($rows));
 
         return $plugin;
     }

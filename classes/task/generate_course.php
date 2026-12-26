@@ -45,6 +45,11 @@ class generate_course extends \core\task\adhoc_task {
     public function execute() {
         if (!helper::is_enabled()) {
             mtrace('local_oercourses is disabled, the job stays queued.');
+            $task = new self();
+            $task->set_custom_data($this->get_custom_data());
+            $task->set_userid($this->get_userid());
+            $task->set_next_run_time(time() + HOURSECS);
+            \core\task\manager::queue_adhoc_task($task);
             return;
         }
         $jobid = (int)($this->get_custom_data()->jobid ?? 0);

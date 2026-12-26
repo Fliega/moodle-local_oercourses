@@ -93,12 +93,29 @@ optional connection to the Moodle AI subsystem adds drafts for teachers to revie
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 0.4.5 (alpha) |
+| Release | 0.4.6 (alpha) |
 | Dependencies | None. Optional: H5P Dialog Cards, an AI provider |
 
 The server needs outbound HTTPS access to `api.github.com` and `raw.githubusercontent.com`, and Moodle cron must be
 running. Flashcards need the H5P content type Dialog Cards, the competency mapping needs enabled competencies, and the AI
 drafts need an AI provider with text generation.
+
+## Quality
+
+Version 0.4.6, 26 December 2026:
+
+| What | How much |
+| --- | --- |
+| Unit tests | 183 tests with 1,186 checks on Moodle 5.3 (PostgreSQL and MariaDB) and Moodle 4.5 (PostgreSQL) |
+| Browser tests | 11 scenarios in Chrome on Moodle 5.3, with accessibility checks of the builder and the registry |
+| Real sources | 878 modules indexed from the catalogue; courses of 40 and 60 modules (204 and 150 activities) |
+| Outage | GitHub refusing, hanging, answering with an error, and answering slowly, for index, build and updates |
+| AI | A 7B model on a laptop; also turned off, hanging, and answering with invalid or malicious text |
+| Rights | Pages and actions as visitor, student, teacher, tutor, course creator, manager and administrator |
+
+Not tested: other browsers than Chrome, real phones, an AI service outside of the own network, and a legal check of the
+licences. These figures do not replace a trial on your own site. The [test plan](docs/TEST_PLAN.md) has all cases, the test
+data and the measured times.
 
 ## Installation
 

@@ -132,6 +132,7 @@ final class custom_import_test extends \advanced_testcase {
             $this->fail('Expected an exception');
         } catch (\moodle_exception $e) {
             $this->assertSame('errorcustomlicense', $e->errorcode);
+            $this->assertDoesNotMatchRegularExpression('/\. [a-z]+$/', $e->getMessage());
         }
         $this->assertSame(0, $DB->count_records(registry::TABLE, ['origin' => registry::ORIGIN_CUSTOM]));
     }

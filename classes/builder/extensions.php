@@ -289,6 +289,9 @@ class extensions {
                     'step' => get_string($setting, 'local_oercourses'), 'error' => $e->getMessage()]);
             }
         }
+        if ($this->enrichment && $this->enrichment->has_failed()) {
+            $warnings[] = get_string('warningaifailed', 'local_oercourses');
+        }
         return $warnings;
     }
 

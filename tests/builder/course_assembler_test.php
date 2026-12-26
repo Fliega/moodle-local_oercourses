@@ -381,6 +381,106 @@ final class course_assembler_test extends \advanced_testcase {
     }
 
     /**
+     * While GitHub does not answer, a request waits without a course; afterwards the whole course is built.
+     */
+    public function test_outage_delays_job(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$client, $category, , $ids] = $this->setup_sources();
+        $request = fn(string $shortname) => (int)job_manager::create(
+            ['sections' => [['title' => 'A', 'items' => [$ids[0], $ids[1]]]]],
+            ['fullname' => 'Advanced Networking', 'shortname' => $shortname, 'categoryid' => $category->id],
+            false
+        )->id;
+        $id = $request('AN5');
+        $courses = $DB->count_records('course');
+        $client->errors['lessons/varianz.md'] = new \local_oercourses\source\outage_exception('timed out');
+        try {
+            (new course_assembler($client))->run($id);
+            $this->fail('The task has to fail, so that it is run again.');
+        } catch (\local_oercourses\source\outage_exception $e) {
+            $job = job_manager::get($id);
+        }
+        $this->assertSame([job_manager::STATUS_QUEUED, 0], [$job->status, $job->courseid]);
+        $this->assertStringContainsString('timed out', $job->message);
+        $this->assertSame($courses, $DB->count_records('course'));
+
+        // After a day, what can be fetched is built.
+        $late = $request('AN6');
+        $DB->set_field(job_manager::TABLE, 'timecreated', time() - DAYSECS - 1, ['id' => $late]);
+        $job = (new course_assembler($client))->run($late);
+        $this->assertSame(job_manager::STATUS_COMPLETED, $job->status);
+        $this->assertCount(1, get_fast_modinfo($job->courseid)->get_instances_of('book'));
+
+        $client->errors = [];
+        $job = (new course_assembler($client))->run($id);
+        $this->assertSame([job_manager::STATUS_COMPLETED, null], [$job->status, $job->message]);
+        $this->assertCount(2, get_fast_modinfo($job->courseid)->get_instances_of('book'));
+    }
+
+    /**
+     * A course without a single module is removed, so its short name can be used again.
+     */
+    public function test_empty_course_is_removed(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$client, $category, , $ids] = $this->setup_sources();
+        $cart = ['sections' => [['title' => 'A', 'items' => [$ids[0]]]]];
+        $course = ['fullname' => 'Advanced Networking', 'shortname' => 'AN7', 'categoryid' => $category->id];
+        $job = job_manager::create($cart, $course, false);
+        $file = $client->files['lessons/01_statistik.md'];
+        unset($client->files['lessons/01_statistik.md']);
+        $job = (new course_assembler($client))->run((int)$job->id);
+        $this->assertSame([job_manager::STATUS_FAILED, 0], [$job->status, $job->courseid]);
+        $this->assertFalse($DB->record_exists('course', ['shortname' => 'AN7']));
+
+        $client->files['lessons/01_statistik.md'] = $file;
+        $job = job_manager::create($cart, $course, false);
+        $this->assertSame(job_manager::STATUS_COMPLETED, (new course_assembler($client))->run((int)$job->id)->status);
+    }
+
+    /**
+     * A request whose build was stopped half-way ends as failed instead of showing "Building" for ever.
+     */
+    public function test_interrupted_job_fails(): void {
+        $this->resetAfterTest();
+        [$client, $category, , $ids] = $this->setup_sources();
+        $job = job_manager::create(
+            ['sections' => [['title' => 'A', 'items' => [$ids[0]]]]],
+            ['fullname' => 'Advanced Networking', 'shortname' => 'AN8', 'categoryid' => $category->id],
+            false
+        );
+        job_manager::update((int)$job->id, ['status' => job_manager::STATUS_RUNNING, 'progress' => 35]);
+        $job = (new course_assembler($client))->run((int)$job->id);
+        $this->assertSame(job_manager::STATUS_FAILED, $job->status);
+        $this->assertSame(get_string('errorinterrupted', 'local_oercourses'), $job->message);
+    }
+
+    /**
+     * A request that comes up while the plugin is switched off is kept for later.
+     */
+    public function test_disabled_plugin_keeps_job(): void {
+        $this->resetAfterTest();
+        [, $category, $teacher, $ids] = $this->setup_sources();
+        $job = job_manager::create(
+            ['sections' => [['title' => 'A', 'items' => [$ids[0]]]]],
+            ['fullname' => 'Advanced Networking', 'shortname' => 'AN9', 'categoryid' => $category->id],
+            false
+        );
+        set_config('enabled', 0, 'local_oercourses');
+        $class = \local_oercourses\task\generate_course::class;
+        $task = \core\task\manager::get_next_adhoc_task(time(), true, $class);
+        $this->expectOutputRegex('/stays queued/');
+        $task->execute();
+        \core\task\manager::adhoc_task_complete($task);
+        $tasks = array_values(\core\task\manager::get_adhoc_tasks($class));
+        $this->assertCount(1, $tasks);
+        $this->assertEquals($job->id, $tasks[0]->get_custom_data()->jobid);
+        $this->assertEquals($teacher->id, $tasks[0]->get_userid());
+        $this->assertGreaterThan(time() + MINSECS, $tasks[0]->get_next_run_time());
+    }
+
+    /**
      * A user can have a limited number of requests waiting; abandoned ones do not count.
      */
     public function test_open_job_limit(): void {

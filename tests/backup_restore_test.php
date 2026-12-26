@@ -110,6 +110,33 @@ final class backup_restore_test extends \advanced_testcase {
     }
 
     /**
+     * In a copied course, only the Books that were edited in the original count as edited, also when they hold links.
+     */
+    public function test_edited_books(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_oercourses');
+        $source = $generator->create_source();
+        $course = $this->getDataGenerator()->create_course();
+        foreach (['a.md', 'b.md'] as $path) {
+            $book = $this->getDataGenerator()->create_module('book', ['course' => $course->id]);
+            $link = '<p><a href="' . (new \moodle_url('/mod/book/view.php', ['id' => $book->cmid]))->out() . '">Link</a></p>';
+            $this->getDataGenerator()->get_plugin_generator('mod_book')
+                ->create_chapter(['bookid' => $book->id, 'content' => $link]);
+            $hash = $path === 'a.md' ? builder\book_builder::content_hash((int)$book->id) : sha1('before the edit');
+            $generator->create_sync(['courseid' => $course->id, 'cmid' => $book->cmid, 'sourceid' => $source->id,
+                'filepath' => $path, 'itemtype' => 'book', 'contenthash' => $hash]);
+        }
+
+        $newcourseid = $this->backup_and_restore((int)$course->id);
+
+        $rows = $DB->get_records('local_oercourses_sync', ['courseid' => $newcourseid], 'filepath');
+        $edited = array_map(fn($row) => sync\upstream_watcher::is_modified($row), array_values($rows));
+        $this->assertSame([false, true], $edited);
+    }
+
+    /**
      * Without a matching source on the target site the mapping is skipped and the module restored.
      */
     public function test_restore_without_source(): void {
