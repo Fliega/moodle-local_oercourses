@@ -27,6 +27,9 @@
 - Managers without site configuration no longer get a link to the settings, which they could not open.
 - A source whose newest commit is very large, such as "Zero to Mastery PyTorch", could not be indexed or checked for updates
   ("response too large"). GitHub is now asked only for the number of the commit, not for all its changes.
+- A teacher who added a repository that a colleague had added before was told that its modules would appear, but never saw
+  them. Now a message says that the repository is registered and whom to ask. A repository whose owner was deleted goes to the
+  next teacher who adds it.
 
 ## 0.4.5 (2026-12-25)
 

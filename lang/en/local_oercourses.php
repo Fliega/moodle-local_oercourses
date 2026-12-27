@@ -134,6 +134,7 @@ $string['errorcartunavailable'] = 'Some modules are no longer available. Remove 
 $string['errorcatalogue'] = 'The bundled catalogue file is missing or not valid.';
 $string['errorconfirmopen'] = 'Confirm that the repository may be reused before adding it.';
 $string['errorcustomlicense'] = 'This repository cannot be used: licence {$a->license}. {$a->reason}';
+$string['errorcustomregistered'] = 'This repository is already registered on this site, but you cannot build from it. Ask an administrator to make it available.';
 $string['errordisclaimer'] = 'Confirm that you may reuse the repositories you imported.';
 $string['errorduplicaterepo'] = 'This repository and branch are already in the registry.';
 $string['errorfilenotfound'] = 'The file {$a} was not found in the repository.';

@@ -87,6 +87,9 @@ No automatic test uses the network.
 - [ ] TP-32 MIT and CC BY are added. NC, ND, unlicensed and "All rights reserved" are refused, each with the reason as a
   sentence. Auto: `custom_import_test`.
 - [ ] TP-33 The private and a deleted repository: "GitHub has no public repository at this address."
+- [ ] TP-34 A second course creator adds the repository from TP-32: a message says that it is already registered and to ask an
+  administrator, nothing is changed. Delete the data of the first one (*Data requests*) and try again: the second one now
+  finds the modules. Auto: `custom_import_test`.
 
 ## Building courses (course creator)
 
