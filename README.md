@@ -24,8 +24,6 @@ The result is a regular Moodle course with Books, quizzes, a glossary, assignmen
 built by cron and created hidden, so that teachers can check them before learners have access. No AI service is needed. An
 optional connection to the Moodle AI subsystem adds drafts for teachers to review.
 
-> **Status:** This is an alpha release. Test it on a staging site before using it in production.
-
 ## Features
 
 ### Sources and licences
@@ -93,7 +91,7 @@ optional connection to the Moodle AI subsystem adds drafts for teachers to revie
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 0.4.6 (alpha) |
+| Release | 1.0.0 |
 | Dependencies | None. Optional: H5P Dialog Cards, an AI provider |
 
 The server needs outbound HTTPS access to `api.github.com` and `raw.githubusercontent.com`, and Moodle cron must be
@@ -102,18 +100,18 @@ drafts need an AI provider with text generation.
 
 ## Quality
 
-Version 0.4.6, 26 and 27 December 2026:
+Version 1.0.0, 27 December 2026. Outage, AI and rights were tried with version 0.4.6 on 26 December 2026:
 
 | What | How much |
 | --- | --- |
-| Unit tests | 286 tests with 2,304 checks on Moodle 5.3 (PostgreSQL and MariaDB) and Moodle 4.5 (PostgreSQL) |
-| Browser tests | 11 scenarios in Chrome on Moodle 5.3, with accessibility checks of the builder and the registry |
-| Real sources | 878 modules indexed from the catalogue; courses of 40 and 60 modules (204 and 150 activities); a course of 37 files from eight repositories with 458 chapters checked at 390 and 1366 pixels |
+| Unit tests | 287 tests with 2,319 checks on Moodle 5.3 (PostgreSQL and MariaDB) and Moodle 4.5 (PostgreSQL) |
+| Browser tests | 11 scenarios in Chrome and in Firefox on Moodle 5.3, in Chrome on Moodle 4.5, with accessibility checks of the builder and the registry |
+| Real sources | 878 modules indexed from the catalogue; courses of 40 and 60 modules (204 and 150 activities); a course of 37 files from eight repositories with 458 chapters checked at 390 and 1366 pixels; a whole repository of 71 files with 1,300 chapters and 455 images |
 | Outage | GitHub refusing, hanging, answering with an error, and answering slowly, for index, build and updates |
 | AI | A 7B model on a laptop; also turned off, hanging, and answering with invalid or malicious text |
 | Rights | Pages and actions as visitor, student, teacher, tutor, course creator, manager and administrator |
 
-Not tested: other browsers than Chrome, real phones, an AI service outside of the own network, and a legal check of the
+Not tested: Safari, real phones, flashcards with the H5P content type Dialog Cards, an AI service outside of the own network, and a legal check of the
 licences. These figures do not replace a trial on your own site. The [test plan](docs/TEST_PLAN.md) has all cases, the test
 data and the measured times.
 
@@ -173,7 +171,8 @@ The *OER updates* page of a course uses the core capability `moodle/course:manag
 
 - HTML from repositories is cleaned before it is stored in Books, questions and glossary entries. Scripts and embedded
   frames are removed.
-- Only images (PNG, JPEG, GIF, SVG, WebP) are copied from repositories, at most 500 MB per course.
+- Only images (PNG, JPEG, GIF, SVG, WebP) are copied from repositories, at most 500 MB per course. Images from other
+  servers, larger images and those beyond this limit stay links, so that browsers load them from there.
 - When a source is disabled or loses its licence approval, waiting course requests and offered updates stop.
 - Each user can have five course requests waiting at a time.
 - The plugin stores who added or changed a source, and who requested a course, with the accepted notice and IP address for

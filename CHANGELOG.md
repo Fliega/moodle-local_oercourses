@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0 (2026-12-27)
+
+First stable version.
+
+### Fixed
+
+- Images that a notebook names by their full address on GitHub are stored in the course, if they belong to the same
+  repository. Before, they stayed links, so that browsers of learners loaded them from GitHub. In a course from "Zero to
+  Mastery PyTorch" this was about every second image. Books built earlier get the images when they are built again.
+
 ## 0.4.6 (2026-12-26)
 
 ### Fixed
