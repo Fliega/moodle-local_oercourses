@@ -22,6 +22,7 @@ use core_competency\competency;
 use core_competency\competency_framework;
 use core_competency\course_competency;
 use core_competency\course_module_competency;
+use local_oercourses\parser\markdown_renderer;
 
 /**
  * Maps generated modules to competencies.
@@ -126,6 +127,8 @@ class competency_linker {
      * @return string
      */
     private static function shortname(string $name, string $fallback): string {
+        // The cleaning cuts a text off at a "<" that has no space behind it.
+        $name = preg_replace('/<(?=\S)/', '< ', markdown_renderer::strip_html($name));
         $name = trim(clean_param($name, PARAM_TEXT));
         return clean_param(\core_text::substr($name === '' ? $fallback : $name, 0, 100), PARAM_TEXT);
     }

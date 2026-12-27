@@ -34,11 +34,18 @@ class markdown_renderer {
     /** @var string Token marker; letters only so Markdown leaves it alone. */
     private const TOKEN = 'OERCMATHTOKEN';
 
+    /** @var string Start of a line in a quote. */
+    private const QUOTE = '/^ {0,3}> ?/';
+
+    /** @var int Quotes in quotes that are looked at. */
+    private const MAX_QUOTES = 5;
+
     /**
      * Converts Markdown to HTML.
      *
      * @param string $markdown Markdown source
      * @return string HTML, not cleaned: use {@see to_safe_html()} or clean it before storing
+     * @throws \RuntimeException When the library cannot convert the text
      */
     public static function to_html(string $markdown): string {
         if (trim($markdown) === '') {
@@ -47,14 +54,55 @@ class markdown_renderer {
         [$protected, $formulas] = self::protect_math(self::strip_roles($markdown));
         self::load_library();
 
-        $parser = new \Michelf\MarkdownExtra();
+        $html = self::convert(self::separate_lists($protected));
+
+        return self::restore_math($html, $formulas);
+    }
+
+    /**
+     * Runs the Markdown library.
+     *
+     * Its patterns can use up the small stack of PHP's pattern compiler (JIT), for example at a "<table" in the text whose
+     * ">" comes much later or never. Such a text is converted a second time without the compiler, with limits for time and memory.
+     *
+     * @param string $markdown Markdown
+     * @return string HTML
+     * @throws \RuntimeException When the library cannot convert the text
+     */
+    private static function convert(string $markdown): string {
+        try {
+            // PHP warns before the library stops with a type error or loses the text, and both are handled here.
+            return @self::parser(false)->transform($markdown);
+        } catch (\RuntimeException | \TypeError $e) {
+            $limits = ['pcre.jit' => '0', 'pcre.recursion_limit' => '500000', 'pcre.backtrack_limit' => '10000000'];
+            foreach ($limits as $name => $value) {
+                $limits[$name] = ini_set($name, $value);
+            }
+            try {
+                return @self::parser(true)->transform($markdown);
+            } catch (\TypeError $e) {
+                throw new \RuntimeException('The Markdown library cannot convert the text: ' . $e->getMessage(), 0, $e);
+            } finally {
+                foreach (array_filter($limits, 'is_string') as $name => $value) {
+                    ini_set($name, $value);
+                }
+            }
+        }
+    }
+
+    /**
+     * Creates the parser of the library.
+     *
+     * @param bool $careful Whether to work without the pattern compiler
+     * @return \Michelf\MarkdownExtra
+     */
+    private static function parser(bool $careful): \Michelf\MarkdownExtra {
+        $parser = new markdown_library($careful);
         // Same markup as core's markdown_to_html() in 5.x, which the code highlighter filter recognises.
         $parser->code_class_prefix = 'language-';
         $parser->code_attr_on_pre = true;
         $parser->hashtag_protection = true;
-        $html = $parser->transform($protected);
-
-        return self::restore_math($html, $formulas);
+        return $parser;
     }
 
     /**
@@ -70,13 +118,13 @@ class markdown_renderer {
     /**
      * Turns Sphinx and MyST roles used by book projects into plain text.
      *
-     * ":label:`x`" lines are dropped, ":cite:`a,b`" becomes "[a, b]" and other roles keep their text.
+     * ":label:`x`" and ":eqlabel:`x`" lines are dropped, ":cite:`a,b`" becomes "[a, b]" and other roles keep their text.
      *
      * @param string $markdown Markdown
      * @return string
      */
     public static function strip_roles(string $markdown): string {
-        $labels = '/^[ \t]*:(label|width|begin_tab|end_tab)(:\x60[^\x60]*\x60)?[ \t]*(?:\r\n|\n|\r)?/m';
+        $labels = '/^[ \t]*:(label|eqlabel|width|begin_tab|end_tab)(:(?:\x60[^\x60]*\x60)?)?[ \t]*(?:\r\n|\n|\r)?/m';
         $markdown = preg_replace($labels, '', $markdown);
         $markdown = preg_replace_callback('/:(cite|citet|citep):\x60([^\x60]+)\x60/', fn(array $m): string =>
             '[' . str_replace(',', ', ', $m[2]) . ']', $markdown);
@@ -114,7 +162,8 @@ class markdown_renderer {
                 continue;
             }
             $part = preg_replace_callback(
-                '/\$\$(.+?)\$\$|\\\\\[(.+?)\\\\\]|\\\\begin\{(equation|align|gather|multline)(\*?)\}(.+?)\\\\end\{\3\4\}/s',
+                '/\$\$(.+?)\$\$|\\\\{1,2}\[(.+?)\\\\{1,2}\]|' .
+                    '\\\\begin\{(equation|align|gather|multline)(\*?)\}(.+?)\\\\end\{\3\4\}/s',
                 static function (array $m) use (&$formulas): string {
                     $formulas[] = isset($m[5]) && $m[5] !== ''
                         ? '$$\begin{' . $m[3] . $m[4] . '}' . $m[5] . '\end{' . $m[3] . $m[4] . '}$$'
@@ -124,22 +173,215 @@ class markdown_renderer {
                 },
                 $part
             );
+            // A line break in a formula: the next line is not empty and starts no other block.
+            $break = '\n(?![ \t]*(?:\n|[-*+][ \t]|\d+\.[ \t]|[#>|]))';
+            // Prices such as "$5 and $10" do not match: a formula has no space before its second dollar and no digit after it.
             $part = preg_replace_callback(
-                '/\\\\\((.+?)\\\\\)|(?<![\\\\$\w])\$(?=\S)([^$\n]+?)(?<=\S)\$(?![\w$])/',
+                '/\\\\{1,2}\((.+?)\\\\{1,2}\)|(?<![\\\\$\w])\$(?=\S)((?:[^$\n]++|' . $break . ')++)(?<=\S)\$(?![\w$])/',
                 static function (array $m) use (&$formulas): string {
-                    $tex = ($m[1] ?? '') !== '' ? $m[1] : $m[2];
-                    // Money such as "$5 and $10", not maths: skip a lone number.
-                    if (preg_match('/^\d+([.,]\d+)?$/', $tex)) {
-                        return $m[0];
-                    }
+                    $tex = trim(($m[1] ?? '') !== '' ? $m[1] : $m[2]);
                     $formulas[] = '\(' . $tex . '\)';
                     return self::TOKEN . (count($formulas) - 1) . 'X';
                 },
                 $part
             );
+            if ($part === null) {
+                throw new \RuntimeException('Formulas could not be read: ' . preg_last_error_msg());
+            }
             $out .= $part;
         }
         return [$out, $formulas];
+    }
+
+    /**
+     * Puts an empty line between a paragraph and the list directly after it.
+     *
+     * The Markdown library needs that line, GitHub does not. As in CommonMark, a bullet or the number 1 starts a list
+     * there and any other number is text. The same is done in a quote, after it, and after indented code. Fenced code,
+     * HTML blocks, tables and the contents of lists stay as they are.
+     *
+     * @param string $markdown Markdown, without the formulas that protect_math() takes out
+     * @return string
+     */
+    public static function separate_lists(string $markdown): string {
+        $lines = preg_split('/\r\n|\n|\r/', $markdown);
+        $new = self::list_starts($lines);
+        $out = [];
+        foreach ($lines as $i => $line) {
+            if (isset($new[$i])) {
+                $out[] = $new[$i];
+            }
+            $out[] = $line;
+        }
+        return implode("\n", $out);
+    }
+
+    /**
+     * Finds the lists that need an empty line before them.
+     *
+     * @param string[] $lines Lines
+     * @param int $level Number of quotes around the lines
+     * @return string[] Number of the first line of the list => the line to put before it, empty but for the marks of quotes
+     */
+    private static function list_starts(array $lines, int $level = 0): array {
+        $new = [];
+        // The lines of the current paragraph, or null inside of any other block.
+        $paragraph = [];
+        // Pattern of the line that ends a code block or a comment, and the open HTML element.
+        $end = null;
+        $tag = null;
+        $depth = 0;
+        // Whether the last block was a list, to which indented lines belong, and whether it was indented code.
+        $list = false;
+        $code = false;
+        // Line of the last end tag for each element.
+        $closed = [];
+        foreach ($lines as $i => $line) {
+            if (str_contains($line, '</') && preg_match_all('~</([a-z][\w-]*)~i', $line, $m)) {
+                $closed = array_fill_keys(array_map('strtolower', $m[1]), $i) + $closed;
+            }
+        }
+        for ($i = 0; $i < count($lines); $i++) {
+            $line = $lines[$i];
+            if ($code && preg_match('/^ {0,3}\S/', $line)) {
+                if (preg_match('/^ {0,3}(?:[*+-]|\d+\.)[ \t]+\S/', $line)) {
+                    $new[$i] = '';
+                }
+                $code = false;
+                $paragraph = [];
+            }
+            if ($paragraph === [] && preg_match('/^(?![*+-]\s|\d+[.)]\s)\S/', $line)) {
+                $list = false;
+            }
+            if ($end !== null) {
+                $end = preg_match($end, $line) ? null : $end;
+                $paragraph = $end === null ? [] : null;
+            } else if ($tag === null && preg_match('/^\s*(\x60{3,}|~{3,})[^\x60]*$/', $line, $m)) {
+                $end = '/^\s*' . $m[1] . $m[1][0] . '*\s*$/';
+                $paragraph = null;
+            } else if ($tag === null && preg_match('/^\s*<!--(?!.*-->)/', $line)) {
+                $end = '/-->/';
+                $paragraph = null;
+            } else if ($tag !== null || preg_match('~^\s*</?[a-z]~i', $line)) {
+                if ($tag === null && preg_match('~^\s*<([a-z][\w-]*)~i', $line, $m)) {
+                    // An element that is never closed ends with the next empty line.
+                    $tag = ($closed[strtolower($m[1])] ?? -1) >= $i ? $m[1] : null;
+                }
+                if ($tag !== null) {
+                    $depth += preg_match_all("~<$tag\\b~i", $line) - preg_match_all("~</$tag\\b~i", $line);
+                    [$tag, $depth] = $depth > 0 ? [$tag, $depth] : [null, 0];
+                }
+                $paragraph = null;
+            } else if (trim($line) === '' || preg_match('/^#{1,6}\s/', $line)) {
+                $paragraph = [];
+            } else if ($paragraph === [] && !$list && $level < self::MAX_QUOTES && preg_match(self::QUOTE, $line)) {
+                $quote = [];
+                for ($next = $i; $next < count($lines) && preg_match(self::QUOTE, $lines[$next]); $next++) {
+                    $quote[] = preg_replace(self::QUOTE, '', $lines[$next]);
+                }
+                foreach (self::list_starts($quote, $level + 1) as $start => $line) {
+                    $new[$i + $start] = '>' . $line;
+                }
+                if (preg_match('/^ {0,3}(?:[*+-]|1\.)[ \t]+\S/', $lines[$next] ?? '')) {
+                    $new[$next] = '';
+                }
+                $i = $next - 1;
+            } else if ($paragraph === []) {
+                // The first line shows what the block is. Indented lines after a list are a part of it.
+                $first = $list ? $line : preg_replace('/^ {1,3}(?=\S)/', '', $line);
+                if (preg_match('/^(?:[*+-]|\d+[.)])\s/', $first)) {
+                    $list = true;
+                    $paragraph = null;
+                } else {
+                    $code = !$list && ctype_space($first[0]);
+                    $paragraph = preg_match('/^(?:[\s>|:]|\*?\[[^\]]+\]:)/', $first) ? null : [$first];
+                }
+            } else if ($paragraph !== null) {
+                if (preg_match('/^ {0,3}(?:=+|-+|([*_-])(?:[ \t]*\1){2,})[ \t]*$/', $line)) {
+                    // A rule, or the line under a heading.
+                    $paragraph = [];
+                } else if (preg_match('/^:\s|^(?=.*\|)(?=.*-)[\s|:-]+$/', $line)) {
+                    // A definition, or the second line of a table.
+                    $paragraph = null;
+                } else if (preg_match('/^ {0,3}(?:[*+-]|1\.)[ \t]+\S/', $line)) {
+                    if (!self::formula_open(implode("\n", $paragraph), $lines, $i)) {
+                        $new[$i] = '';
+                        $list = true;
+                    }
+                    $paragraph = null;
+                } else {
+                    $paragraph[] = $line;
+                }
+            }
+        }
+        return $new;
+    }
+
+    /**
+     * Whether a paragraph stops in the middle of a formula, so that the "-" of the next line can be a minus.
+     *
+     * @param string $before Paragraph so far
+     * @param string[] $lines All lines
+     * @param int $next Number of the line after the paragraph so far
+     * @return bool
+     */
+    private static function formula_open(string $before, array $lines, int $next): bool {
+        foreach (['\\(' => '\\)', '\\[' => '\\]', '\\begin{' => '\\end{'] as $open => $close) {
+            if (substr_count($before, $open) > substr_count($before, $close)) {
+                return true;
+            }
+        }
+        $before = preg_replace('/\x60[^\x60]*\x60|\\\\\$/', '', $before);
+        if (substr_count($before, '$') % 2 === 0) {
+            return false;
+        }
+        // A single dollar can be a price. It opens a formula only if the same paragraph closes it.
+        for ($i = $next; $i < count($lines) && trim($lines[$i]) !== ''; $i++) {
+            if (preg_match('/(?<=[^\s\\\\])\$(?![\w$])/', $lines[$i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Removes HTML tags from a text, but keeps comparisons such as "p<0.05", at which strip_tags() cuts the text off.
+     *
+     * @param string $text Text
+     * @return string Text without tags, not escaped
+     */
+    public static function strip_html(string $text): string {
+        return preg_replace('~<!--.*?-->|</?[a-z][^<>]*>~is', '', $text);
+    }
+
+    /**
+     * Leaves the plain formula in text alternatives and titles.
+     *
+     * The MathJax filter puts tags around every marked formula, also inside of an attribute, which breaks the image off
+     * and shows the rest of its description as text.
+     *
+     * @param string $html HTML
+     * @return string
+     */
+    public static function plain_attributes(string $html): string {
+        return preg_replace_callback('/<[a-z][^<>]*>/i', static function (array $tag): string {
+            return preg_replace_callback(
+                '/(\s(?:alt|title)=)("[^"]*"|\'[^\']*\')/i',
+                static fn(array $m): string => $m[1] . preg_replace('/\\\\\((.*?)\\\\\)/s', '$1', $m[2]),
+                $tag[0]
+            );
+        }, $html);
+    }
+
+    /**
+     * Repairs a chapter stored by a version before 0.4.6: labels of formulas and formulas in descriptions of images.
+     *
+     * @param string $html Stored HTML
+     * @return string
+     */
+    public static function repair_stored(string $html): string {
+        $html = preg_replace('~<p>\s*:eqlabel:<code>[^<]*</code>\s*</p>\s*|:eqlabel:<code>[^<]*</code>\s?~', '', $html);
+        return self::plain_attributes($html);
     }
 
     /**

@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.4.6 (2026-12-26)
+
+### Fixed
+
+- Cron no longer hangs for minutes when GitHub is slow, refuses connections or does not answer. After three requests
+  without an answer, all tasks of the plugin pause for a minute, one run of the index takes about a minute at most, and
+  the next run continues where it stopped. Files that could not be read during an outage are read again; before, they
+  were missing from the search until their repository changed. A long run is continued as often as needed, also when every
+  file is read again.
+- A course requested during an outage waits and is built when GitHub answers again. Before, the request failed after
+  minutes and left an empty course that kept the short name. Requests that were lost while the plugin was turned off or
+  the server restarted end with a message instead of waiting for ever.
+- An AI service that is down, breaks the connection or never answers no longer stops a course: requests end after three
+  minutes, after two failures the course is finished without AI texts, and the request says so.
+- Images whose description contains a formula were shown with the rest of the description as text next to them, and
+  labels of formulas (`:eqlabel:`) appeared in Books made from Dive into Deep Learning. A background task repairs the
+  Books built earlier.
+- A list directly after a paragraph, a quote or indented code, without an empty line, was shown as running text. It is now a
+  list, as on GitHub. Books built earlier get it with the next update of their source file.
+- Formulas that were shown as source text are now formulas: numbers such as `$1$` or `$0.5$`, formulas across a line break, and
+  those with doubled backslashes, which the Stanford CS231n notes use throughout. Titles of chapters such as "$p$-value" lose
+  their dollar signs.
+- Books made from the JAX tutorials showed the settings of notebook cells and lines such as `+++ {"id": ...}`, and their Python
+  code was not marked as Python.
+- Chapters of Dive into Deep Learning ended with a stray colon.
+- Long file names in the attribution were cut off on a phone.
+- An update of a Book that was interrupted, for example by a time limit, left the Book empty.
+- In a copied or restored course, Books that nobody had edited counted as edited when they contained links to other
+  modules, so updates only added hidden copies.
+- Titles, definitions, learning objectives and AI texts were cut off at a comparison such as "p<0.05".
+- Teachers were told that a file had been removed upstream when GitHub only shortened the list of files.
+- The reason why a repository is refused is a sentence and no longer a code word.
+- Long file paths pushed the "Add to course" buttons over the edge of a phone.
+- Managers without site configuration no longer get a link to the settings, which they could not open.
+- A source whose newest commit is very large, such as "Zero to Mastery PyTorch", could not be indexed or checked for updates
+  ("response too large"). GitHub is now asked only for the number of the commit, not for all its changes.
+- A teacher who added a repository that a colleague had added before was told that its modules would appear, but never saw
+  them. Now a message says that the repository is registered and whom to ask. A repository whose owner was deleted goes to the
+  next teacher who adds it.
+- One damaged notebook, for example with a text in the place of its outputs, stopped the index of the whole repository and the
+  build of the course. Now the damaged part is left out. A file that cannot be read at all counts as failed, and the others are
+  read, whatever error the file causes.
+- A long Markdown text with a "<" and the name of an HTML tag, but without the ">" near it, could not be converted, because it
+  used up the memory for patterns in PHP. It is now converted in a slower way. A text that is still too much is reported as
+  unreadable instead of appearing in the Book without its contents.
+- A waiting request was still built after the person had lost the right to build courses in the category. It now ends
+  with a message. The same goes for modules of repositories the person added, when the right to add repositories was taken
+  away in all categories. The course builder says so as well.
+
 ## 0.4.5 (2026-12-25)
 
 ### Fixed

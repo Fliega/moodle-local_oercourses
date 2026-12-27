@@ -89,7 +89,7 @@
     padding-left: 2.75em;
 }
 
-:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-switch .form-check-input {
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-check-input {
     position: absolute;
     left: 0;
     top: 0.2em;
@@ -108,25 +108,25 @@
     transition: background-position 0.15s ease-in-out;
 }
 
-:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-switch .form-check-input:checked {
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-check-input:checked {
     background-color: var(--bs-primary, var(--primary, #0f6cbf));
     background-image: radial-gradient(circle, #fff 0.35em, transparent 0.4em);
     background-position: right center;
     border-color: var(--bs-primary, var(--primary, #0f6cbf));
 }
 
-:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-switch .form-check-input:disabled {
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-check-input:disabled {
     cursor: default;
     opacity: 0.5;
 }
 
-:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-switch .form-check-input:focus-visible {
+:is([id^="page-local-oercourses-"], [id^="page-admin-local-oercourses-"]) .local-oercourses-panels .form-check-input:focus-visible {
     outline: 0;
     box-shadow: 0 0 0 0.25rem rgba(15, 108, 191, 0.25);
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .local-oercourses-panels .form-switch .form-check-input {
+    .local-oercourses-panels .form-check-input {
         transition: none;
     }
 }
@@ -171,6 +171,11 @@
     background-color: var(--bs-light, var(--light, #f8f9fa));
 }
 
+/* Paths of files have no spaces and would push the buttons over the edge of a phone. */
+.local-oercourses-builder code {
+    overflow-wrap: anywhere;
+}
+
 /* Code cells of generated Books. */
 .local-oercourses-cell {
     margin: 1rem 0;
@@ -203,4 +208,9 @@
 .local-oercourses-math {
     margin: 1rem 0;
     overflow-x: auto;
+}
+
+/* Paths of files can be longer than the screen of a phone is wide. */
+.local-oercourses-attribution {
+    overflow-wrap: anywhere;
 }

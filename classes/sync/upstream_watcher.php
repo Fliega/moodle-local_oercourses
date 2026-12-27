@@ -127,6 +127,10 @@ class upstream_watcher {
         $counts = ['changed' => 0, 'removed' => 0];
         foreach ($rows as $row) {
             $blob = $tree['files'][$row->filepath]['sha'] ?? null;
+            if ($blob === null && $tree['truncated']) {
+                // GitHub cuts the list of very large repositories, so the file may still be there.
+                continue;
+            }
             $update = ['id' => $row->id, 'latestsha' => $latest, 'latestblobsha' => $blob, 'timemodified' => $now];
             if ($blob === null) {
                 $update['status'] = self::STATUS_REMOVED;

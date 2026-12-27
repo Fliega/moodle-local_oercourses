@@ -48,7 +48,7 @@ class question_extractor {
         }
         foreach ($matches as $m) {
             $term = trim(rtrim($m[1], ':'));
-            $definition = trim(strip_tags(markdown_renderer::strip_roles($m[2])));
+            $definition = trim(markdown_renderer::strip_html(markdown_renderer::strip_roles($m[2])));
             $key = \core_text::strtolower($term);
             if ($definition !== '' && !isset($terms[$key])) {
                 $terms[$key] = ['term' => $term, 'definition' => $definition];
@@ -72,7 +72,7 @@ class question_extractor {
             return [];
         }
         $candidates = [];
-        foreach ($notebook['cells'] as $cell) {
+        foreach (notebook_parser::entries($notebook['cells']) as $cell) {
             if (($cell['cell_type'] ?? '') !== 'code') {
                 continue;
             }
@@ -85,7 +85,7 @@ class question_extractor {
                 continue;
             }
             $output = '';
-            foreach ($cell['outputs'] ?? [] as $out) {
+            foreach (notebook_parser::entries($cell['outputs'] ?? []) as $out) {
                 if (($out['output_type'] ?? '') === 'error') {
                     continue 2;
                 }
@@ -184,7 +184,7 @@ class question_extractor {
                 continue;
             }
             if (preg_match('/^\s{0,3}(?:\d+[.)]|[-*+])\s+(.+)$/', $line, $m)) {
-                $text = trim(strip_tags(markdown_renderer::strip_roles(preg_replace(
+                $text = trim(markdown_renderer::strip_html(markdown_renderer::strip_roles(preg_replace(
                     '/\[([^\]]*)\]\([^)]*\)/',
                     '$1',
                     str_replace(['**', '__', "\x60"], '', $m[1])

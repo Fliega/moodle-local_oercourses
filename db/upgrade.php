@@ -115,5 +115,18 @@ function xmldb_local_oercourses_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026122301, 'local', 'oercourses');
     }
 
+    if ($oldversion < 2026122600) {
+        // Files that could not be fetched while GitHub did not answer were never tried again. Without the commit, the next
+        // daily run compares the files once and reads only the missing ones.
+        $DB->set_field_select('local_oercourses_sources', 'commitsha', null, 'commitsha IS NOT NULL');
+
+        // Requests whose task is gone, because it was stopped or the plugin was switched off, showed "Building" for ever.
+        local_oercourses_close_lost_requests();
+
+        // Descriptions of images with formulas broke the page, and labels of formulas were shown.
+        \core\task\manager::queue_adhoc_task(new \local_oercourses\task\repair_formulas(), true);
+        upgrade_plugin_savepoint(true, 2026122600, 'local', 'oercourses');
+    }
+
     return true;
 }

@@ -60,6 +60,31 @@ class custom_import {
     }
 
     /**
+     * Checks that a source that is already registered can be used by the current person.
+     *
+     * A custom source belongs to the person who added it. One that lost its owner, because the account or the data of that
+     * person were deleted, goes to the next one who adds the repository.
+     *
+     * @param \stdClass $source Source from the registry
+     * @return \stdClass The source
+     * @throws \moodle_exception When the person would not find its modules
+     */
+    private static function reuse(\stdClass $source): \stdClass {
+        global $DB, $USER;
+        $usable = $source->enabled && $source->licensestatus === license_gatekeeper::STATUS_APPROVED;
+        $custom = $source->origin === registry::ORIGIN_CUSTOM;
+        $owned = $source->addedby && $DB->record_exists('user', ['id' => $source->addedby, 'deleted' => 0]);
+        if (!$usable || ($custom && $owned && (int)$source->addedby !== (int)$USER->id)) {
+            throw new \moodle_exception('errorcustomregistered', 'local_oercourses');
+        }
+        if ($custom && !$owned) {
+            $source->addedby = (int)$USER->id;
+            $DB->set_field(registry::TABLE, 'addedby', $source->addedby, ['id' => $source->id]);
+        }
+        return $source;
+    }
+
+    /**
      * Adds a repository as a custom source and queues its indexing.
      *
      * @param string $url Repository URL
@@ -67,7 +92,7 @@ class custom_import {
      * @param \context_coursecat $context Category the teacher builds in
      * @param github_client|null $client Client, replaced in tests
      * @return \stdClass The source, existing or created
-     * @throws \moodle_exception When the notice was not accepted or the licence does not allow adaptation
+     * @throws \moodle_exception When the notice was not accepted, the licence does not allow adaptation or the repository is taken
      */
     public static function import(
         string $url,
@@ -86,7 +111,7 @@ class custom_import {
         if ($scan['status'] !== license_gatekeeper::STATUS_APPROVED) {
             throw new \moodle_exception('errorcustomlicense', 'local_oercourses', '', (object)[
                 'license' => $scan['spdx'] ?? get_string('licensenone', 'local_oercourses'),
-                'reason' => $scan['reason'],
+                'reason' => get_string('reason' . $scan['reason'], 'local_oercourses'),
             ]);
         }
 
@@ -99,7 +124,7 @@ class custom_import {
             IGNORE_MULTIPLE
         );
         if ($existing) {
-            $source = registry::cast($existing);
+            $source = self::reuse(registry::cast($existing));
         } else {
             $source = registry::create((object)[
                 'name' => $scan['name'] ?: $scan['owner'] . '/' . $scan['repo'],

@@ -98,4 +98,26 @@ final class install_test extends \advanced_testcase {
 
         $dbman->drop_table(new \xmldb_table($legacy));
     }
+
+    /**
+     * The upgrade ends requests without a task and leaves waiting and finished ones alone, also when it runs twice.
+     */
+    public function test_close_lost_requests(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $ids = [];
+        foreach (['queued', 'running', 'queued', 'completed'] as $status) {
+            $ids[] = $DB->insert_record('local_oercourses_jobs', (object)['userid' => 2, 'categoryid' => 1, 'courseid' => 0,
+                'sourcemanifest' => '{}', 'resolvedlicense' => 'MIT', 'disclaimeraccepted' => 0, 'status' => $status,
+                'progress' => 0, 'timecreated' => time(), 'timemodified' => time()]);
+        }
+        $task = new \local_oercourses\task\generate_course();
+        $task->set_custom_data(['jobid' => (int)$ids[2]]);
+        \core\task\manager::queue_adhoc_task($task);
+        for ($i = 0; $i < 2; $i++) {
+            local_oercourses_close_lost_requests();
+            $statuses = array_map(fn($id) => $DB->get_field('local_oercourses_jobs', 'status', ['id' => $id]), $ids);
+            $this->assertSame(['failed', 'failed', 'queued', 'completed'], $statuses);
+        }
+    }
 }

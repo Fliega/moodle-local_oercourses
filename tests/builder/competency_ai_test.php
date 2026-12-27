@@ -157,4 +157,30 @@ final class competency_ai_test extends \advanced_testcase {
         $this->assertStringContainsString('AI-assisted text, based on:', $summary);
         $this->assertStringContainsString('https://github.com/uni/kurs/blob/', $summary);
     }
+
+    /**
+     * Every request to the AI service has a time limit, and a build stops asking after two failures in a row.
+     */
+    public function test_ai_service_down(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $timeouts = [];
+        $manager = $this->createStub(\core_ai\manager::class);
+        $manager->method('process_action')->willReturnCallback(function () use (&$timeouts) {
+            $timeouts[] = \core\di::get(\core\http_client::class)->getConfig('timeout');
+            throw new \RuntimeException('Connection refused');
+        });
+        \core\di::set(\core_ai\manager::class, $manager);
+        $client = \core\di::get(\core\http_client::class);
+
+        $course = $this->getDataGenerator()->create_course();
+        $service = new enrichment_service(\context_course::instance($course->id), 2);
+        for ($i = 1; $i <= 3; $i++) {
+            $this->assertSame($i > 2, $service->has_failed());
+            $this->assertSame(0, $service->questions($course, 'Netzwerke', 'Text', '<p>Quelle</p>'));
+        }
+        $this->assertDebuggingCalledCount(2);
+        $this->assertSame([180, 180], $timeouts);
+        $this->assertSame($client, \core\di::get(\core\http_client::class));
+    }
 }

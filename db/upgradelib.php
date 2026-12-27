@@ -103,3 +103,20 @@ function local_oercourses_legacy_tables(): array {
     }
     return $tables;
 }
+
+/**
+ * Marks course requests as failed that no task will finish any more: it was stopped half-way or ran while the plugin was off.
+ */
+function local_oercourses_close_lost_requests(): void {
+    global $DB;
+    $waiting = [0];
+    foreach (\core\task\manager::get_adhoc_tasks(\local_oercourses\task\generate_course::class) as $task) {
+        $waiting[] = (int)($task->get_custom_data()->jobid ?? 0);
+    }
+    [$notin, $params] = $DB->get_in_or_equal($waiting, SQL_PARAMS_NAMED, 'job', false);
+    $select = "status IN (:queued, :running) AND id $notin";
+    $params += ['queued' => 'queued', 'running' => 'running'];
+    $message = get_string('errorinterrupted', 'local_oercourses');
+    $DB->set_field_select('local_oercourses_jobs', 'message', $message, $select, $params);
+    $DB->set_field_select('local_oercourses_jobs', 'status', 'failed', $select, $params);
+}

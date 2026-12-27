@@ -41,6 +41,15 @@ class index_source extends \core\task\adhoc_task {
     }
 
     /**
+     * One source at a time, so that a slow server does not take all the places for background work.
+     *
+     * @return int
+     */
+    protected function get_default_concurrency_limit(): int {
+        return 1;
+    }
+
+    /**
      * Runs the task.
      */
     public function execute() {
@@ -55,7 +64,14 @@ class index_source extends \core\task\adhoc_task {
             return;
         }
         $start = microtime(true);
-        $stats = (new indexer())->index($sourceid, !empty($data->force));
+        $since = (int)($data->since ?? 0);
+        $stats = \core\di::get(indexer::class)->index($sourceid, !empty($data->force), $since);
+        if ($stats['status'] === 'partial') {
+            // This task is still in the queue, and Moodle drops a second one with the same data. The number makes each part
+            // different, and the same part cannot be queued twice.
+            $force = !empty($data->force);
+            indexer::queue($sourceid, $force, $force ? ($since ?: (int)$start) : 0, (int)($data->part ?? 0) + 1);
+        }
         mtrace(sprintf(
             'Source %d: %s at %s, %d added, %d updated, %d unchanged, %d removed, %d failed (%.1f s).',
             $sourceid,

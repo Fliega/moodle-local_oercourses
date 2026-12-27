@@ -43,7 +43,7 @@ class markdown_parser {
      */
     public static function parse(string $markdown, string $filename, string $framework = 'pytorch'): document {
         $document = new document('md', notebook_parser::title_from_filename($filename));
-        $markdown = self::strip_front_matter(str_replace("\r\n", "\n", $markdown));
+        $markdown = self::strip_front_matter(self::strip_cell_settings(str_replace("\r\n", "\n", $markdown)));
         $document->markdown = $markdown;
 
         // Cut runnable Python fences out as HTML segments, so they look and behave like notebook cells.
@@ -86,6 +86,27 @@ class markdown_parser {
         }
         splitter::split($document, $segments);
         return $document;
+    }
+
+    /**
+     * Turns the cells of a notebook saved as MyST Markdown into plain code blocks, without the settings of the cells.
+     *
+     * @param string $markdown Markdown
+     * @return string
+     */
+    private static function strip_cell_settings(string $markdown): string {
+        if (!preg_match('/^(?:\x60{3}|~~~)[ \t]*\{code-cell\}/m', $markdown)) {
+            return $markdown;
+        }
+        $default = preg_match('/^\s*name: python/m', $markdown) ? 'python' : '';
+        $markdown = preg_replace_callback(
+            '/^(\x60{3}|~~~)[ \t]*\{code-cell\}[ \t]*([\w+#-]*)[^\n]*\n' .
+                '(?:---\n(?:(?!---\n)[^\n]*\n)*+---\n|(?::[\w-]+:[^\n]*\n)*)/m',
+            static fn(array $m): string => $m[1] . ($m[2] ?: $default) . "\n",
+            $markdown
+        );
+        // Marks between two cells of text.
+        return preg_replace('/^\+\+\+(?:[ \t]*\{[^\n]*\})?[ \t]*$/m', '', $markdown);
     }
 
     /**

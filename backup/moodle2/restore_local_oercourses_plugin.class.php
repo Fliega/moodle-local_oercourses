@@ -35,6 +35,9 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class restore_local_oercourses_plugin extends restore_local_plugin {
+    /** @var int Id of the restored mapping of a Book that nobody edited, or 0. */
+    private int $unedited = 0;
+
     /**
      * Returns the paths handled at module level.
      *
@@ -67,7 +70,9 @@ class restore_local_oercourses_plugin extends restore_local_plugin {
             return;
         }
 
-        $DB->insert_record('local_oercourses_sync', (object)[
+        // Backups made before 0.4.6 do not say whether the content was edited: there, the hash stays as it was.
+        $edited = $data->edited ?? null;
+        $id = $DB->insert_record('local_oercourses_sync', (object)[
             'courseid' => (int)$this->task->get_courseid(),
             'cmid' => $cmid,
             'sourceid' => (int)$sourceid,
@@ -79,9 +84,25 @@ class restore_local_oercourses_plugin extends restore_local_plugin {
             'contenthash' => $data->contenthash ?? null,
             // Upstream state is checked again for the restored course.
             'status' => 'current',
-            'custommodified' => (int)$data->custommodified,
+            'custommodified' => (int)($edited ?? $data->custommodified),
             'timecreated' => (int)$data->timecreated,
             'timemodified' => (int)$data->timemodified,
         ]);
+        if ($edited !== null && !$edited && ($data->itemtype ?? '') === 'book' && ($data->contenthash ?? null) !== null) {
+            $this->unedited = (int)$id;
+        }
+    }
+
+    /**
+     * Takes the hash of an unedited Book again, now that the links in it lead to the modules of this course.
+     */
+    protected function after_restore_module() {
+        global $DB;
+        if (!$this->unedited) {
+            return;
+        }
+        $bookid = (int)$DB->get_field('course_modules', 'instance', ['id' => $this->task->get_moduleid()]);
+        $hash = \local_oercourses\builder\book_builder::content_hash($bookid);
+        $DB->set_field('local_oercourses_sync', 'contenthash', $hash, ['id' => $this->unedited]);
     }
 }

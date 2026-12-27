@@ -26,6 +26,7 @@ use local_oercourses\parser\markdown_parser;
 use local_oercourses\parser\nbgrader_splitter;
 use local_oercourses\parser\notebook_parser;
 use local_oercourses\source\github_client;
+use local_oercourses\source\outage_exception;
 use local_oercourses\source\registry;
 
 defined('MOODLE_INTERNAL') || die();
@@ -52,6 +53,9 @@ class course_assembler {
 
     /** @var book_builder Builds the Books of one request, so its limit on images counts for the whole course. */
     private book_builder $books;
+
+    /** @var array<string, string> Source id, commit and path => temporary copy of a file fetched before the build. */
+    private array $fetched = [];
 
     /** @var array<int, callable> Extra builders run after each Book, see {@see self::add_extension()}. */
     private array $extensions = [];
@@ -96,18 +100,48 @@ class course_assembler {
      *
      * @param int $jobid Job id
      * @return \stdClass The job after the run
+     * @throws outage_exception When GitHub does not answer: the job waits and the task is to be run again later
      */
     public function run(int $jobid): \stdClass {
         global $CFG;
 
         $job = job_manager::get($jobid);
+        if ($job->status === job_manager::STATUS_RUNNING) {
+            // Only one task works on a job, so an earlier run was stopped half-way, for example with the server.
+            job_manager::update($job->id, [
+                'status' => job_manager::STATUS_FAILED,
+                'message' => get_string('errorinterrupted', 'local_oercourses'),
+            ]);
+            $this->fire_failed($job);
+            return job_manager::get($job->id);
+        }
         if ($job->status !== job_manager::STATUS_QUEUED) {
             return $job;
         }
-        job_manager::update($job->id, ['status' => job_manager::STATUS_RUNNING, 'progress' => 1]);
         $manifest = json_decode($job->sourcemanifest, true);
+        // The person may have lost the right while the request was waiting.
+        $denied = job_manager::missing_rights($job->userid, $job->categoryid, self::has_custom_source($manifest));
+        if ($denied) {
+            if (isset($denied['categoryid'])) {
+                $denied['categoryid'] = get_string('errorcategorylost', 'local_oercourses');
+            }
+            job_manager::update($job->id, ['status' => job_manager::STATUS_FAILED, 'message' => implode("\n", $denied)]);
+            $this->fire_failed($job);
+            return job_manager::get($job->id);
+        }
+        job_manager::update($job->id, ['status' => job_manager::STATUS_RUNNING, 'progress' => 1]);
         $warnings = [];
         $course = null;
+
+        try {
+            $this->fetch($manifest);
+        } catch (outage_exception $e) {
+            if ($job->timecreated > time() - DAYSECS) {
+                job_manager::update($job->id, ['status' => job_manager::STATUS_QUEUED, 'progress' => 0,
+                    'message' => get_string('joboutage', 'local_oercourses', $e->getMessage())]);
+                throw $e;
+            }
+        }
 
         try {
             $course = $this->create_course($job, $manifest);
@@ -154,6 +188,11 @@ class course_assembler {
                 'progress' => 100,
                 'message' => $warnings ? implode("\n", $warnings) : null,
             ]);
+            if (!$built) {
+                // Nothing in it, and it would keep the short name from being used for the next try.
+                delete_course($course->id, false);
+                job_manager::update($job->id, ['courseid' => 0]);
+            }
             if ($status === job_manager::STATUS_COMPLETED) {
                 course_generated::create([
                     'objectid' => $job->id,
@@ -176,6 +215,84 @@ class course_assembler {
             }
         }
         return job_manager::get($job->id);
+    }
+
+    /**
+     * Whether a course uses a repository that a teacher added.
+     *
+     * @param array $manifest Manifest
+     * @return bool
+     */
+    private static function has_custom_source(array $manifest): bool {
+        foreach (array_unique(array_column(array_merge(...array_column($manifest['sections'], 'items')), 'sourceid')) as $id) {
+            if (registry::get((int)$id, IGNORE_MISSING)?->origin === registry::ORIGIN_CUSTOM) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Fetches the files of all modules, so that an outage is noticed before the course exists.
+     *
+     * Any other problem with a file is left to the build, which reports it for the module.
+     *
+     * @param array $manifest Manifest
+     * @throws outage_exception When GitHub does not answer
+     */
+    private function fetch(array $manifest): void {
+        $dir = make_request_directory();
+        foreach (array_merge(...array_column($manifest['sections'], 'items')) as $item) {
+            $source = registry::get((int)$item['sourceid'], IGNORE_MISSING);
+            if (!$source || !registry::is_usable($source)) {
+                continue;
+            }
+            try {
+                $content = $this->fetch_file($source, (string)$item['commitsha'], (string)$item['filepath']);
+            } catch (outage_exception $e) {
+                if ($e->slow) {
+                    continue;
+                }
+                throw $e;
+            } catch (\moodle_exception $e) {
+                continue;
+            }
+            if ($content !== null) {
+                $file = $dir . '/' . count($this->fetched);
+                file_put_contents($file, $content);
+                $this->fetched[self::file_key($source, (string)$item['commitsha'], (string)$item['filepath'])] = $file;
+            }
+        }
+    }
+
+    /**
+     * Downloads a file of a source.
+     *
+     * @param \stdClass $source Source
+     * @param string $sha Commit
+     * @param string $path File path
+     * @return string|null Null when the file does not exist
+     */
+    private function fetch_file(\stdClass $source, string $sha, string $path): ?string {
+        return $this->client->fetch_raw(
+            $source->repoowner,
+            $source->reponame,
+            $sha,
+            $path,
+            \local_oercourses\source\indexer::max_file_size()
+        );
+    }
+
+    /**
+     * Key of a file in the list of fetched files.
+     *
+     * @param \stdClass $source Source
+     * @param string $sha Commit
+     * @param string $path File path
+     * @return string
+     */
+    private static function file_key(\stdClass $source, string $sha, string $path): string {
+        return $source->id . ':' . $sha . ':' . $path;
     }
 
     /**
@@ -313,10 +430,15 @@ class course_assembler {
         foreach ($this->extensions as $extension) {
             try {
                 array_push($warnings, ...(array)$extension($build));
-            } catch (\moodle_exception $e) {
+            } catch (\Throwable $e) {
                 // The Book stands on its own; a failed extra activity is reported, not fatal.
+                $error = $e->getMessage();
+                if (!$e instanceof \moodle_exception) {
+                    debugging("local_oercourses: {$path}: " . $error, DEBUG_DEVELOPER);
+                    $error = get_string('errorunreadable', 'local_oercourses', s($path));
+                }
                 $warnings[] = get_string('warningextrafailed', 'local_oercourses', (object)[
-                    'title' => s($document->title), 'error' => $e->getMessage()]);
+                    'title' => s($document->title), 'error' => $error]);
             }
         }
 
@@ -334,26 +456,29 @@ class course_assembler {
      * @param string $sha Commit
      * @param string $path File path
      * @return array{document: document, split: array|null, content: string}
-     * @throws \moodle_exception When the file is missing
+     * @throws \moodle_exception When the file is missing or cannot be read
      */
     public function load(\stdClass $source, string $sha, string $path): array {
-        $content = $this->client->fetch_raw(
-            $source->repoowner,
-            $source->reponame,
-            $sha,
-            $path,
-            \local_oercourses\source\indexer::max_file_size()
-        );
+        $fetched = $this->fetched[self::file_key($source, $sha, $path)] ?? null;
+        $content = $fetched !== null ? file_get_contents($fetched) : $this->fetch_file($source, $sha, $path);
         if ($content === null) {
             throw new \moodle_exception('errorfilenotfound', 'local_oercourses', '', s($path));
         }
         $split = null;
-        if (str_ends_with(strtolower($path), '.ipynb') && nbgrader_splitter::is_assignment($content)) {
-            $split = nbgrader_splitter::split(fix_utf8($content));
-            $document = $this->parse($path, $split['starter']);
-            $document->assignment = true;
-        } else {
-            $document = $this->parse($path, $content);
+        try {
+            if (str_ends_with(strtolower($path), '.ipynb') && nbgrader_splitter::is_assignment($content)) {
+                $split = nbgrader_splitter::split(fix_utf8($content));
+                $document = $this->parse($path, $split['starter']);
+                $document->assignment = true;
+            } else {
+                $document = $this->parse($path, $content);
+            }
+        } catch (\moodle_exception $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            // Reported for this module; the other modules are built.
+            debugging("local_oercourses: {$path} could not be read: " . $e->getMessage(), DEBUG_DEVELOPER);
+            throw new \moodle_exception('errorunreadable', 'local_oercourses', '', s($path));
         }
         return ['document' => $document, 'split' => $split, 'content' => $content];
     }

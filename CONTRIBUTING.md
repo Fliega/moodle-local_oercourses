@@ -33,6 +33,8 @@ vendor/bin/phpunit --testsuite local_oercourses_testsuite
 php admin/tool/behat/cli/run.php --tags=@local_oercourses
 ```
 
+The cases for a test by hand are in the [test plan](docs/TEST_PLAN.md). A change of what people see or do changes its case too.
+
 ## License
 
 Contributions are accepted under the GNU General Public License v3 or later, the license of this project.
