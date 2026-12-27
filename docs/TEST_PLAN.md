@@ -107,6 +107,9 @@ No automatic test uses the network.
 - [ ] TP-42 Double click on *Build course*: one request, not two.
 - [ ] TP-43 Dive into Deep Learning, chapter "Geometry and Linear Algebraic Operations": the picture of the angle has no stray text
   such as "We will see this angle" beside it, and no `:eqlabel:` stands below a formula. Auto: `parsers_test`, `repair_formulas_test`.
+- [ ] TP-99 Build a course from one lesson of "Zero to Mastery PyTorch", which names its images by their full address. The page source
+  of the chapters has them as `pluginfile.php`. Only the badge "Open in Colab" comes from another server. Auto:
+  `course_assembler_test`.
 - [ ] TP-44 The glossary of the seeded course has "a result with p<0.05 in the chosen test" in full. Auto: `parsers_test`.
 - [ ] TP-45 A notebook with solution markers of nbgrader becomes an assignment. Students see the starter notebook and no link to the
   file with the solutions. Auto: `extensions_test`.
@@ -207,6 +210,7 @@ GitHub. To repeat it:
 | Course with one AI introduction and drafts for 4 modules | 52 s | 180 s for one answer |
 | The same with a model that never answers | 362 s | 6 min 30 s |
 | Repair of 52 Books out of 373 | 0.1 s | 1 min |
+| Whole repository "Zero to Mastery PyTorch", 71 files, 1,300 chapters, 455 images (version 1.0.0): index, build | 29 s, 110 s | 10 min |
 | Markdown file of 78 KB that needs the slower way of conversion (27 December 2026) | 0.1 s | 10 s |
 
 ## Tracing a bug

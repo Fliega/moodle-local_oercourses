@@ -23,9 +23,10 @@ use local_oercourses\source\github_client;
 /**
  * Copies the images of generated content into Moodle's file storage and rewrites links between files.
  *
- * Relative images are downloaded at the pinned commit and stored with the source's licence and author; images saved
- * inside notebooks (data URIs) are stored as files too. Links to other files of the repository point to the
- * generated module when that file is part of the course, otherwise to the file on GitHub at the same commit.
+ * Images of the repository, named by a relative or a full address, are downloaded at the pinned commit and stored
+ * with the source's licence and author; images saved inside notebooks (data URIs) are stored as files too. Links to
+ * other files of the repository point to the generated module when that file is part of the course, otherwise to the
+ * file on GitHub at the same commit.
  *
  * @package    local_oercourses
  * @copyright  2026 Fliega {@link https://github.com/Fliega}
@@ -133,7 +134,8 @@ class asset_localizer {
      * @return string New source
      */
     private function store(string $src, \context $context, string $component, string $filearea, int $itemid): string {
-        if (preg_match('~^(https?:)?//~i', $src) || str_starts_with($src, '@@PLUGINFILE@@')) {
+        $own = $this->own_path($src);
+        if (($own === null && self::is_absolute($src)) || str_starts_with($src, '@@PLUGINFILE@@')) {
             return $src;
         }
         if ($this->count >= self::MAX_ASSETS || $this->bytes >= $this->budget) {
@@ -153,7 +155,7 @@ class asset_localizer {
                     return '';
                 }
             } else {
-                $path = github_client::clean_path(dirname($this->path) . '/' . rawurldecode((string)strtok($src, '?#')));
+                $path = $own ?? github_client::clean_path(dirname($this->path) . '/' . rawurldecode((string)strtok($src, '?#')));
                 if ($path === null) {
                     return $src;
                 }
@@ -170,6 +172,10 @@ class asset_localizer {
                     $path,
                     $maxbytes
                 );
+                if ($content === null && $own !== null) {
+                    // Moved or deleted since: the address may still work on another branch.
+                    return $src;
+                }
                 if ($content === null) {
                     $this->warnings[] = get_string('warningmissingimage', 'local_oercourses', s($path));
                     return $this->fallback($src);
@@ -203,6 +209,31 @@ class asset_localizer {
             $this->bytes += strlen($content);
         }
         return '@@PLUGINFILE@@/' . rawurlencode($filename);
+    }
+
+    /**
+     * Whether an address names its server.
+     *
+     * @param string $src Address
+     * @return bool
+     */
+    private static function is_absolute(string $src): bool {
+        return (bool)preg_match('~^(https?:)?//~i', $src);
+    }
+
+    /**
+     * Path of a file whose full address points into the repository of this source, on whatever branch.
+     *
+     * Notebooks often name their images that way, so that they also show in other places.
+     *
+     * @param string $src Address in the material
+     * @return string|null Path in the repository, or null for all other addresses
+     */
+    private function own_path(string $src): ?string {
+        $repo = preg_quote($this->source->repoowner . '/' . $this->source->reponame, '~');
+        $places = "raw\\.githubusercontent\\.com/{$repo}|(?:www\\.)?github\\.com/{$repo}/(?:raw|blob)";
+        $pattern = "~^(?:https?:)?//(?:{$places})/(?:refs/heads/)?[^/?#]+/([^?#]+)~i";
+        return preg_match($pattern, $src, $m) ? github_client::clean_path(rawurldecode($m[1])) : null;
     }
 
     /**
@@ -258,6 +289,9 @@ class asset_localizer {
     private function fallback(string $src): string {
         if (str_starts_with($src, 'data:')) {
             return '';
+        }
+        if (self::is_absolute($src)) {
+            return $src;
         }
         $path = github_client::clean_path(dirname($this->path) . '/' . rawurldecode((string)strtok($src, '?#')));
         return $path === null ? $src : attribution::raw_url($this->source, $this->sha, $path);

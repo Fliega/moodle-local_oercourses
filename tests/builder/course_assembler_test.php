@@ -359,6 +359,55 @@ final class course_assembler_test extends \advanced_testcase {
     }
 
     /**
+     * Images of the repository are stored although the material names them by their full address.
+     */
+    public function test_full_addresses(): void {
+        $this->resetAfterTest();
+        [$client] = $this->setup_sources();
+        $source = (object)['repoowner' => 'example-uni', 'reponame' => 'kurs', 'licensespdx' => 'MIT'];
+        $localizer = new asset_localizer($client, $source, $client->commit, 'lessons/a.md');
+        $localise = fn(string $src): string => $localizer->localise(
+            '<img src="' . s($src) . '" alt="">',
+            \context_system::instance(),
+            'local_oercourses',
+            'test',
+            0
+        );
+        foreach (
+            [
+                'https://raw.githubusercontent.com/example-uni/kurs/main/lessons/img/histogram.png',
+                'https://raw.githubusercontent.com/Example-Uni/Kurs/refs/heads/main/lessons/img/histogram.png?raw=true',
+                'https://github.com/example-uni/kurs/raw/main/lessons/img/histogram.png',
+                'https://github.com/example-uni/kurs/blob/main/lessons/img/histogram.png?raw=true',
+                '//www.github.com/example-uni/kurs/raw/main/lessons/img/histogram.png',
+            ] as $src
+        ) {
+            $this->assertStringContainsString('src="@@PLUGINFILE@@/histogram.png"', $localise($src), $src);
+        }
+        $downloads = count($client->downloads);
+        foreach (
+            [
+                'https://raw.githubusercontent.com/example-uni/other/main/lessons/img/histogram.png',
+                'https://raw.githubusercontent.com/example-uni/kurs2/main/lessons/img/histogram.png',
+                'https://example.org/github.com/example-uni/kurs/raw/main/lessons/img/histogram.png',
+                'https://raw.githubusercontent.com.example.org/example-uni/kurs/main/lessons/img/histogram.png',
+                'https://raw.githubusercontent.com/example-uni/kurs/main/../../../histogram.png',
+            ] as $src
+        ) {
+            $this->assertStringContainsString('src="' . s($src) . '"', $localise($src));
+        }
+        $this->assertCount($downloads, $client->downloads);
+
+        // An image that is not in this commit any more, and a file that is no image, stay links.
+        $gone = 'https://raw.githubusercontent.com/example-uni/kurs/old/img/gone.png';
+        $this->assertStringContainsString('src="' . $gone . '"', $localise($gone));
+        $this->assertSame([], $localizer->warnings);
+        $page = 'https://github.com/example-uni/kurs/raw/main/lessons/page.html';
+        $this->assertStringContainsString('src="' . $page . '"', $localise($page));
+        $this->assertCount(1, $localizer->warnings);
+    }
+
+    /**
      * A source that was disabled after the request is not used any more.
      */
     public function test_disabled_source_stops_queued_job(): void {

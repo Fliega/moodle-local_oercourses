@@ -46,7 +46,7 @@ Managers look after the registry and approve licences. Managers and course creat
 
 - Your server contacts GitHub with repository names and file paths. No user data is sent.
 - With the default settings, browsers of learners load the Python runtime from the public jsDelivr network, which then sees their IP address. You can host a copy yourself or switch the Python runner off.
-- Images above the size limit are not copied. They are linked from GitHub, so the browser loads them there.
+- Images above the size limit and images from other servers are not copied. They stay links, so the browser loads them from there.
 
 ### Personal data
 
@@ -66,7 +66,6 @@ These are off by default. With a provider under Site administration > AI, the pl
 
 ### Please note
 
-- This is an alpha release and not yet meant for production sites.
 - GitHub is the only supported host.
 - A quiz is built only if a module offers at least three suitable questions.
 - Updates change books, but no quizzes, glossary entries or assignments.
