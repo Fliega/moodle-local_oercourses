@@ -7,7 +7,8 @@
 - Cron no longer hangs for minutes when GitHub is slow, refuses connections or does not answer. After three requests
   without an answer, all tasks of the plugin pause for a minute, one run of the index takes about a minute at most, and
   the next run continues where it stopped. Files that could not be read during an outage are read again; before, they
-  were missing from the search until their repository changed.
+  were missing from the search until their repository changed. A long run is continued as often as needed, also when every
+  file is read again.
 - A course requested during an outage waits and is built when GitHub answers again. Before, the request failed after
   minutes and left an empty course that kept the short name. Requests that were lost while the plugin was turned off or
   the server restarted end with a message instead of waiting for ever.

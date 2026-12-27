@@ -124,6 +124,10 @@ No automatic test uses the network.
 - [ ] TP-70 Block `api.github.com` and `raw.githubusercontent.com` in the firewall (packets dropped, not refused) and run the task
   *Refresh the index of OER sources* and the ad hoc tasks. The first index task ends after 45 seconds with the default
   timeout, the others at once. The modules stay in the search. Unblock: the next run reads what was missing. Auto: `outage_test`.
+- [ ] TP-78 Limit the connection so that one file takes about eight seconds, and index a repository with 36 files. Run cron every
+  15 seconds. Each run reads 6 to 8 files, one task *Index an OER source* waits for the next part, and after the last file none
+  is left. The same with *force* (task data `{"sourceid":…,"force":true}`): each file is read once more, not twice.
+  Auto: `outage_test`.
 - [ ] TP-71 Request a course while GitHub is blocked. The request says that it is started again. There is no course yet. After
   unblocking, the next run builds it under the same short name. Auto: `course_assembler_test`.
 - [ ] TP-72 *Check now* while GitHub is blocked: a message, no change of the status.

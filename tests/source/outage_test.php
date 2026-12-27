@@ -194,6 +194,97 @@ final class outage_test extends \advanced_testcase {
     }
 
     /**
+     * Runs a source through the queue of Moodle, one file per run, until nothing is queued any more.
+     *
+     * @param bool $force Whether every file is read again
+     * @param bool $both Whether a normal run waits as well
+     * @return array{0: string[], 1: int} Files downloaded in order and number of rounds of cron
+     */
+    private function run_queue(bool $force, bool $both = false): array {
+        global $DB;
+        $source = $this->getDataGenerator()->get_plugin_generator('local_oercourses')->create_source(['licensespdx' => 'MIT']);
+        $client = new fake_github_client(array_fill_keys(['a.md', 'b.md', 'c.md', 'd.md', 'e.md'], '# Text'));
+        if ($force) {
+            (new indexer($client))->index($source->id);
+            $DB->set_field(indexer::TABLE, 'lastsynced', 1000, ['sourceid' => $source->id]);
+            $client->downloads = [];
+        }
+        \core\di::set(indexer::class, new class ($client) extends indexer {
+            /**
+             * Reads one file per run.
+             *
+             * @param int $sourceid Source id
+             * @param bool $force Read every file again
+             * @param int $since Start of the forced run
+             * @param int $maxseconds Not used
+             * @return array
+             */
+            public function index(int $sourceid, bool $force = false, int $since = 0, int $maxseconds = 0): array {
+                return parent::index($sourceid, $force, $since, 0);
+            }
+        });
+        // Creating the source has queued a normal run already.
+        $queued = ['classname' => '\\' . \local_oercourses\task\index_source::class];
+        if (!$both) {
+            $DB->delete_records('task_adhoc', $queued);
+        }
+        indexer::queue($source->id, $force);
+        $runs = 0;
+        $this->expectOutputRegex('/indexed at/');
+        while ($DB->record_exists('task_adhoc', $queued) && $runs < 20) {
+            $this->assertSame($both && !$runs ? 2 : 1, $DB->count_records('task_adhoc', $queued));
+            $this->runAdhocTasks(\local_oercourses\task\index_source::class);
+            $runs++;
+        }
+        $this->assertNotEmpty($DB->get_field(\local_oercourses\source\registry::TABLE, 'commitsha', ['id' => $source->id]));
+        return [$client->downloads, $runs];
+    }
+
+    /**
+     * Each continuation is queued although the run that asks for it is still in the queue, and the chain has an end.
+     */
+    public function test_long_run_in_the_queue(): void {
+        $this->resetAfterTest();
+        $this->assertSame([['a.md', 'b.md', 'c.md', 'd.md', 'e.md'], 5], $this->run_queue(false));
+    }
+
+    /**
+     * The same for a run that reads every file again.
+     */
+    public function test_long_forced_run_in_the_queue(): void {
+        $this->resetAfterTest();
+        $this->assertSame([['a.md', 'b.md', 'c.md', 'd.md', 'e.md'], 5], $this->run_queue(true));
+    }
+
+    /**
+     * A normal run that waits next to a forced one neither starts a second chain nor makes the forced run skip a file.
+     */
+    public function test_forced_and_normal_run_in_the_queue(): void {
+        $this->resetAfterTest();
+        $this->assertSame([['a.md', 'b.md', 'c.md', 'd.md', 'e.md'], 5], $this->run_queue(true, true));
+    }
+
+    /**
+     * A normal run between two parts of a forced run does not mark files as read that it did not read.
+     */
+    public function test_normal_run_between_forced_parts(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $source = $this->getDataGenerator()->get_plugin_generator('local_oercourses')->create_source(['licensespdx' => 'MIT']);
+        $client = new fake_github_client(['a.md' => '# A', 'b.md' => '# B', 'c.md' => '# C']);
+        $indexer = new indexer($client);
+        $indexer->index($source->id);
+        $DB->set_field(indexer::TABLE, 'lastsynced', 1000, ['sourceid' => $source->id]);
+        $client->downloads = [];
+        $since = time();
+        $indexer->index($source->id, true, $since, 0);
+        $client->commit = str_repeat('b', 40);
+        $this->assertSame(3, $indexer->index($source->id)['unchanged']);
+        $this->assertSame('indexed', $indexer->index($source->id, true, $since)['status']);
+        $this->assertSame(['a.md', 'b.md', 'c.md'], $client->downloads);
+    }
+
+    /**
      * Files that are only missing because the list was cut stay in the index.
      */
     public function test_cut_file_list_removes_nothing(): void {
@@ -217,7 +308,7 @@ final class outage_test extends \advanced_testcase {
         $this->assertSame(1, (new \local_oercourses\task\index_source())->get_concurrency_limit());
         indexer::queue(5);
         indexer::queue(5);
-        indexer::queue(5, true, 1000, MINSECS);
+        indexer::queue(5, true, 1000, 1);
         $tasks = \core\task\manager::get_adhoc_tasks(\local_oercourses\task\index_source::class);
         $this->assertCount(2, $tasks);
         $later = array_filter($tasks, fn($task) => $task->get_next_run_time() > time() + 30);

@@ -65,10 +65,12 @@ class index_source extends \core\task\adhoc_task {
         }
         $start = microtime(true);
         $since = (int)($data->since ?? 0);
-        $stats = (new indexer())->index($sourceid, !empty($data->force), $since);
+        $stats = \core\di::get(indexer::class)->index($sourceid, !empty($data->force), $since);
         if ($stats['status'] === 'partial') {
-            // Other tasks get their turn first.
-            indexer::queue($sourceid, !empty($data->force), $since ?: (int)$start, MINSECS);
+            // This task is still in the queue, and Moodle drops a second one with the same data. The number makes each part
+            // different, and the same part cannot be queued twice.
+            $force = !empty($data->force);
+            indexer::queue($sourceid, $force, $force ? ($since ?: (int)$start) : 0, (int)($data->part ?? 0) + 1);
         }
         mtrace(sprintf(
             'Source %d: %s at %s, %d added, %d updated, %d unchanged, %d removed, %d failed (%.1f s).',

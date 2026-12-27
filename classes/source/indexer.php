@@ -113,7 +113,8 @@ class indexer {
             unset($bypath[$path]);
             $isread = !$force || ($since && $row && $row->lastsynced >= $since);
             if ($row && $isread && $row->blobsha === $blob['sha']) {
-                $DB->update_record(self::TABLE, (object)['id' => $row->id, 'commitsha' => $sha, 'lastsynced' => $now]);
+                // The time stays: it tells a forced run which files it has read, and this one was not read now.
+                $DB->update_record(self::TABLE, (object)['id' => $row->id, 'commitsha' => $sha]);
                 $stats['unchanged']++;
                 continue;
             }
@@ -281,13 +282,14 @@ class indexer {
      * @param int $sourceid Source id
      * @param bool $force Re-read every file
      * @param int $since Start of the forced run to continue, 0 for a new one
-     * @param int $delay Seconds to wait
+     * @param int $part Number of the continuation, 0 for a new run. Continuations wait a minute, so other tasks get their turn
      */
-    public static function queue(int $sourceid, bool $force = false, int $since = 0, int $delay = 0): void {
+    public static function queue(int $sourceid, bool $force = false, int $since = 0, int $part = 0): void {
         $task = new \local_oercourses\task\index_source();
-        $task->set_custom_data(['sourceid' => $sourceid, 'force' => $force] + ($since ? ['since' => $since] : []));
-        if ($delay) {
-            $task->set_next_run_time(time() + $delay);
+        $task->set_custom_data(['sourceid' => $sourceid, 'force' => $force] + ($since ? ['since' => $since] : [])
+            + ($part ? ['part' => $part] : []));
+        if ($part) {
+            $task->set_next_run_time(time() + MINSECS);
         }
         \core\task\manager::queue_adhoc_task($task, true);
     }
