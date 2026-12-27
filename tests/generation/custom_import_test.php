@@ -154,6 +154,12 @@ final class custom_import_test extends \advanced_testcase {
         $this->assertSame($source->id, custom_import::import($url, false, $context)->id);
         $this->assertEquals($owner, $DB->get_field(registry::TABLE, 'addedby', ['id' => $source->id]));
 
+        // The account of the owner was deleted, but the data not yet.
+        $DB->set_field(registry::TABLE, 'addedby', $other, ['id' => $source->id]);
+        delete_user(\core_user::get_user($other));
+        $this->mock_scan('MIT');
+        $this->assertSame($owner, custom_import::import($url, false, $context)->addedby);
+
         // Sources of the administrator are there for everybody.
         $DB->update_record(registry::TABLE, (object)['id' => $source->id, 'origin' => registry::ORIGIN_ADMIN, 'addedby' => $other]);
         $this->mock_scan('MIT');

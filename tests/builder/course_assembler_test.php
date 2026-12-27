@@ -381,6 +381,93 @@ final class course_assembler_test extends \advanced_testcase {
     }
 
     /**
+     * A request that waits ends with a message when the person may no longer build in the category, or when the category
+     * is gone. Nothing is downloaded or created.
+     */
+    public function test_lost_right_stops_queued_job(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$client, $category, $teacher, $ids] = $this->setup_sources();
+        $request = fn(string $shortname) => (int)job_manager::create(
+            ['sections' => [['title' => 'A', 'items' => [$ids[0]]]]],
+            ['fullname' => 'Advanced Networking', 'shortname' => $shortname, 'categoryid' => $category->id],
+            false
+        )->id;
+        $jobs = [$request('LR1'), $request('LR2')];
+        $courses = $DB->count_records('course');
+        $client->downloads = [];
+        role_unassign_all(['userid' => $teacher->id]);
+        $sink = $this->redirectEvents();
+        $results = [(new course_assembler($client))->run($jobs[0])];
+        $category->delete_full(false);
+        $results[] = (new course_assembler($client))->run($jobs[1]);
+        $events = array_filter($sink->get_events(), fn($e) => $e instanceof \local_oercourses\event\course_generation_failed);
+        $this->assertCount(2, $events);
+        foreach ($results as $job) {
+            $this->assertSame([job_manager::STATUS_FAILED, 0], [$job->status, $job->courseid]);
+            $this->assertSame(get_string('errorcategorylost', 'local_oercourses'), $job->message);
+        }
+        $this->assertSame([], $client->downloads);
+        $this->assertSame($courses, $DB->count_records('course'));
+    }
+
+    /**
+     * Modules of a repository the person added need the right to add repositories, in any category, also when the
+     * request runs.
+     */
+    public function test_lost_right_for_own_repositories(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$client, $category, $teacher, $ids] = $this->setup_sources();
+        $DB->execute('UPDATE {local_oercourses_sources} SET origin = ?, addedby = ?', ['custom', $teacher->id]);
+        $cart = ['sections' => [['title' => 'A', 'items' => [$ids[0]]]]];
+        $course = ['fullname' => 'Advanced Networking', 'shortname' => 'LR3', 'categoryid' => $category->id];
+        $message = get_string('errorcustomright', 'local_oercourses');
+        $this->assertSame(['cart' => $message], job_manager::check($cart, $course, true)['errors']);
+
+        $roleid = $this->getDataGenerator()->create_role();
+        assign_capability('local/oercourses:usecustomrepos', CAP_ALLOW, $roleid, \context_system::instance()->id);
+        $elsewhere = \context_coursecat::instance($this->getDataGenerator()->create_category()->id);
+        role_assign($roleid, $teacher->id, $elsewhere);
+        $jobs = [];
+        foreach (['LR3', 'LR4'] as $shortname) {
+            $jobs[] = (int)job_manager::create($cart, ['shortname' => $shortname] + $course, true)->id;
+        }
+        $this->assertSame(job_manager::STATUS_COMPLETED, (new course_assembler($client))->run($jobs[0])->status);
+        role_unassign($roleid, $teacher->id, $elsewhere->id);
+        $job = (new course_assembler($client))->run($jobs[1]);
+        $this->assertSame([job_manager::STATUS_FAILED, 0, $message], [$job->status, $job->courseid, $job->message]);
+    }
+
+    /**
+     * A file that stops the parser with a PHP error is reported for its module; the rest of the course is built.
+     */
+    public function test_file_that_stops_the_parser(): void {
+        $this->resetAfterTest();
+        [$client, $category, , $ids] = $this->setup_sources();
+        $id = (int)job_manager::create(
+            ['sections' => [['title' => 'A', 'items' => [$ids[0], $ids[2]]]]],
+            ['fullname' => 'Advanced Networking', 'shortname' => 'PE1', 'categoryid' => $category->id],
+            false
+        )->id;
+        $assembler = new class ($client) extends course_assembler {
+            #[\Override]
+            public function parse(string $path, string $content): \local_oercourses\parser\document {
+                return str_ends_with($path, '.ipynb') ? throw new \TypeError('internal detail') : parent::parse($path, $content);
+            }
+        };
+        $job = $assembler->run($id);
+        $this->assertDebuggingCalled();
+        $this->assertSame(job_manager::STATUS_COMPLETED, $job->status);
+        $this->assertStringContainsString(
+            get_string('errorunreadable', 'local_oercourses', 'lessons/02_regression.ipynb'),
+            $job->message
+        );
+        $this->assertStringNotContainsString('internal detail', $job->message);
+        $this->assertCount(1, get_fast_modinfo($job->courseid)->get_instances_of('book'));
+    }
+
+    /**
      * While GitHub does not answer, a request waits without a course; afterwards the whole course is built.
      */
     public function test_outage_delays_job(): void {

@@ -20,6 +20,7 @@ namespace local_oercourses\generation;
 
 use local_oercourses\event\course_generation_requested;
 use local_oercourses\source\license_gatekeeper;
+use local_oercourses\source\registry;
 
 /**
  * Creates and reads course generation jobs.
@@ -81,10 +82,8 @@ class job_manager {
         } else if ($DB->record_exists('course', ['shortname' => $shortname])) {
             $errors['shortname'] = get_string('shortnametaken', '', s($shortname));
         }
-        $category = \core_course_category::get((int)($course['categoryid'] ?? 0), IGNORE_MISSING);
-        if (!$category || !has_capability('local/oercourses:generatecourses', $category->get_context())) {
-            $errors['categoryid'] = get_string('errornocategory', 'local_oercourses');
-        }
+        $custom = array_filter($items, fn($i) => $i->origin === registry::ORIGIN_CUSTOM);
+        $errors += self::missing_rights((int)$USER->id, (int)($course['categoryid'] ?? 0), (bool)$custom);
 
         $spdx = array_values(array_unique(array_map(fn($i) => (string)$i->licensespdx, $items)));
         $license = license_gatekeeper::resolve($spdx);
@@ -95,12 +94,35 @@ class job_manager {
 
         // Repositories a teacher imported themselves were not reviewed by an administrator: the teacher takes
         // responsibility for them when the policy asks for it.
-        $needsdisclaimer = (bool)get_config('local_oercourses', 'requiredisclaimer')
-            && (bool)array_filter($items, fn($i) => $i->origin === \local_oercourses\source\registry::ORIGIN_CUSTOM);
+        $needsdisclaimer = $custom && get_config('local_oercourses', 'requiredisclaimer');
         if ($needsdisclaimer && !$disclaimer) {
             $errors['disclaimer'] = get_string('errordisclaimer', 'local_oercourses');
         }
         return ['errors' => $errors, 'items' => $items, 'license' => $license, 'needsdisclaimer' => $needsdisclaimer];
+    }
+
+    /**
+     * Rights a person lacks for a course. Checked for the request and again when the course is built.
+     *
+     * Adding repositories is allowed per category, but a repository does not belong to one. So its modules can be used as
+     * long as the person may add repositories in any category.
+     *
+     * @param int $userid User
+     * @param int $categoryid Category of the course
+     * @param bool $custom Whether modules come from a repository the person added
+     * @return array<string, string> Messages keyed by form field
+     */
+    public static function missing_rights(int $userid, int $categoryid, bool $custom): array {
+        $errors = [];
+        $category = \core_course_category::get($categoryid, IGNORE_MISSING, false, $userid);
+        if (!$category || !has_capability('local/oercourses:generatecourses', $category->get_context(), $userid)) {
+            $errors['categoryid'] = get_string('errornocategory', 'local_oercourses');
+        }
+        $right = 'local/oercourses:usecustomrepos';
+        if ($custom && !get_user_capability_contexts($right, true, $userid, true, '', '', '', '', 1)[0]) {
+            $errors['cart'] = get_string('errorcustomright', 'local_oercourses');
+        }
+        return $errors;
     }
 
     /**

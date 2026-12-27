@@ -118,8 +118,18 @@ class course_assembler {
         if ($job->status !== job_manager::STATUS_QUEUED) {
             return $job;
         }
-        job_manager::update($job->id, ['status' => job_manager::STATUS_RUNNING, 'progress' => 1]);
         $manifest = json_decode($job->sourcemanifest, true);
+        // The person may have lost the right while the request was waiting.
+        $denied = job_manager::missing_rights($job->userid, $job->categoryid, self::has_custom_source($manifest));
+        if ($denied) {
+            if (isset($denied['categoryid'])) {
+                $denied['categoryid'] = get_string('errorcategorylost', 'local_oercourses');
+            }
+            job_manager::update($job->id, ['status' => job_manager::STATUS_FAILED, 'message' => implode("\n", $denied)]);
+            $this->fire_failed($job);
+            return job_manager::get($job->id);
+        }
+        job_manager::update($job->id, ['status' => job_manager::STATUS_RUNNING, 'progress' => 1]);
         $warnings = [];
         $course = null;
 
@@ -205,6 +215,21 @@ class course_assembler {
             }
         }
         return job_manager::get($job->id);
+    }
+
+    /**
+     * Whether a course uses a repository that a teacher added.
+     *
+     * @param array $manifest Manifest
+     * @return bool
+     */
+    private static function has_custom_source(array $manifest): bool {
+        foreach (array_unique(array_column(array_merge(...array_column($manifest['sections'], 'items')), 'sourceid')) as $id) {
+            if (registry::get((int)$id, IGNORE_MISSING)?->origin === registry::ORIGIN_CUSTOM) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -426,7 +451,7 @@ class course_assembler {
      * @param string $sha Commit
      * @param string $path File path
      * @return array{document: document, split: array|null, content: string}
-     * @throws \moodle_exception When the file is missing
+     * @throws \moodle_exception When the file is missing or cannot be read
      */
     public function load(\stdClass $source, string $sha, string $path): array {
         $fetched = $this->fetched[self::file_key($source, $sha, $path)] ?? null;
@@ -435,12 +460,18 @@ class course_assembler {
             throw new \moodle_exception('errorfilenotfound', 'local_oercourses', '', s($path));
         }
         $split = null;
-        if (str_ends_with(strtolower($path), '.ipynb') && nbgrader_splitter::is_assignment($content)) {
-            $split = nbgrader_splitter::split(fix_utf8($content));
-            $document = $this->parse($path, $split['starter']);
-            $document->assignment = true;
-        } else {
-            $document = $this->parse($path, $content);
+        try {
+            if (str_ends_with(strtolower($path), '.ipynb') && nbgrader_splitter::is_assignment($content)) {
+                $split = nbgrader_splitter::split(fix_utf8($content));
+                $document = $this->parse($path, $split['starter']);
+                $document->assignment = true;
+            } else {
+                $document = $this->parse($path, $content);
+            }
+        } catch (\Error $e) {
+            // Reported for this module; the other modules are built.
+            debugging("local_oercourses: {$path} could not be read: " . $e->getMessage(), DEBUG_DEVELOPER);
+            throw new \moodle_exception('errorunreadable', 'local_oercourses', '', s($path));
         }
         return ['document' => $document, 'split' => $split, 'content' => $content];
     }

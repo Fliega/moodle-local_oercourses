@@ -62,8 +62,8 @@ class custom_import {
     /**
      * Checks that a source that is already registered can be used by the current person.
      *
-     * A custom source belongs to the person who added it. One that lost its owner, because the data of that person were
-     * deleted, goes to the next one who adds the repository.
+     * A custom source belongs to the person who added it. One that lost its owner, because the account or the data of that
+     * person were deleted, goes to the next one who adds the repository.
      *
      * @param \stdClass $source Source from the registry
      * @return \stdClass The source
@@ -73,10 +73,11 @@ class custom_import {
         global $DB, $USER;
         $usable = $source->enabled && $source->licensestatus === license_gatekeeper::STATUS_APPROVED;
         $custom = $source->origin === registry::ORIGIN_CUSTOM;
-        if (!$usable || ($custom && $source->addedby && (int)$source->addedby !== (int)$USER->id)) {
+        $owned = $source->addedby && $DB->record_exists('user', ['id' => $source->addedby, 'deleted' => 0]);
+        if (!$usable || ($custom && $owned && (int)$source->addedby !== (int)$USER->id)) {
             throw new \moodle_exception('errorcustomregistered', 'local_oercourses');
         }
-        if ($custom && !$source->addedby) {
+        if ($custom && !$owned) {
             $source->addedby = (int)$USER->id;
             $DB->set_field(registry::TABLE, 'addedby', $source->addedby, ['id' => $source->id]);
         }

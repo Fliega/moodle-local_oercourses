@@ -106,7 +106,7 @@ Version 0.4.6, 26 December 2026:
 
 | What | How much |
 | --- | --- |
-| Unit tests | 190 tests with 1,227 checks on Moodle 5.3 (PostgreSQL and MariaDB) and Moodle 4.5 (PostgreSQL) |
+| Unit tests | 213 tests with 2,159 checks on Moodle 5.3 (PostgreSQL and MariaDB) and Moodle 4.5 (PostgreSQL) |
 | Browser tests | 11 scenarios in Chrome on Moodle 5.3, with accessibility checks of the builder and the registry |
 | Real sources | 878 modules indexed from the catalogue; courses of 40 and 60 modules (204 and 150 activities) |
 | Outage | GitHub refusing, hanging, answering with an error, and answering slowly, for index, build and updates |

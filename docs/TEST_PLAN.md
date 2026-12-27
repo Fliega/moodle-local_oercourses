@@ -89,9 +89,16 @@ No automatic test uses the network.
 - [ ] TP-33 The private and a deleted repository: "GitHub has no public repository at this address."
 - [ ] TP-34 A second course creator adds the repository from TP-32: a message says that it is already registered and to ask an
   administrator, nothing is changed. Delete the data of the first one (*Data requests*) and try again: the second one now
-  finds the modules. Auto: `custom_import_test`.
+  finds the modules. The same after deleting the account of the first one. Auto: `custom_import_test`.
+- [ ] TP-35 Request a course from a repository you added. Before the ad hoc tasks run, a manager takes the right
+  `local/oercourses:usecustomrepos` away. The request fails and says that you may no longer build from your repositories. The course
+  builder shows the same message. Auto: `test_lost_right_for_own_repositories`.
 
 ## Building courses (course creator)
+
+- [ ] TP-39 Request a course. Before the ad hoc tasks run, a manager removes your role in the category. The page of the request says
+  that you may no longer build there, and no course appears. The same after deleting the category.
+  Auto: `test_lost_right_stops_queued_job`.
 
 - [ ] TP-40 Combine CC BY and CC BY-SA: the licence of the course is CC-BY-SA-4.0. A combination that is not allowed cannot be
   built.
@@ -104,6 +111,9 @@ No automatic test uses the network.
   file with the solutions. Auto: `extensions_test`.
 - [ ] TP-46 With *Chain sections with completion*, the second section opens for a student once the first is complete.
 - [ ] TP-47 Six requests at once: the sixth is refused.
+- [ ] TP-48 Put a notebook into your repository whose JSON has `"outputs": "42"` in one cell and `"attachments": "a.png"` in another.
+  Index the source and build a course from this file and a second one. Both Books are there, with the code of the damaged
+  cell. A notebook without `cells` counts as failed in the index, the other files are found. Auto: `parsers_test`, `indexer_test`.
 
 ## Updates and copies (teacher)
 

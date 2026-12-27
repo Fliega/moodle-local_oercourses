@@ -30,6 +30,12 @@
 - A teacher who added a repository that a colleague had added before was told that its modules would appear, but never saw
   them. Now a message says that the repository is registered and whom to ask. A repository whose owner was deleted goes to the
   next teacher who adds it.
+- One damaged notebook, for example with a text in the place of its outputs, stopped the index of the whole repository and the
+  build of the course. Now the damaged part is left out. A file that cannot be read at all counts as failed, and the others are
+  read.
+- A waiting request was still built after the person had lost the right to build courses in the category. It now ends
+  with a message. The same goes for modules of repositories the person added, when the right to add repositories was taken
+  away in all categories. The course builder says so as well.
 
 ## 0.4.5 (2026-12-25)
 

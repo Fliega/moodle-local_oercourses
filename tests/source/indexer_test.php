@@ -120,6 +120,21 @@ final class indexer_test extends \advanced_testcase {
     }
 
     /**
+     * A file that stops the parser with a PHP error counts as failed. The other files are read, and the run has an end.
+     */
+    public function test_file_that_stops_the_parser(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $source = $this->getDataGenerator()->get_plugin_generator('local_oercourses')->create_source(['licensespdx' => 'MIT']);
+        $client = new fake_github_client(['a.md' => '# A', 'b.md' => '# B', 'c.md' => '# C']);
+        $client->errors['b.md'] = new \TypeError('must be of type array, string given');
+        $stats = (new indexer($client))->index($source->id);
+        $this->assertDebuggingCalled();
+        $this->assertSame(['indexed', 2, 1], [$stats['status'], $stats['added'], $stats['failed']]);
+        $this->assertSame($client->commit, $DB->get_field('local_oercourses_sources', 'commitsha', ['id' => $source->id]));
+    }
+
+    /**
      * Approving a licence queues an index run; the scheduled task queues stale sources.
      */
     public function test_queueing(): void {

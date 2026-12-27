@@ -51,7 +51,7 @@ class notebook_parser {
         }
         $document = new document('ipynb', self::title_from_filename($filename));
         $language = $notebook['metadata']['language_info']['name'] ?? $notebook['metadata']['kernelspec']['language'] ?? 'python';
-        $document->language = preg_replace('/[^a-z0-9+#-]/', '', strtolower((string)$language)) ?: 'python';
+        $document->language = preg_replace('/[^a-z0-9+#-]/', '', strtolower(self::text($language))) ?: 'python';
 
         $segments = [];
         $markdown = [];
@@ -59,12 +59,13 @@ class notebook_parser {
             $type = $cell['cell_type'] ?? '';
             $source = self::text($cell['source'] ?? '');
             if ($type === 'markdown') {
-                $source = self::inline_attachments($source, $cell['attachments'] ?? []);
+                $source = self::inline_attachments($source, self::entries($cell['attachments'] ?? []));
                 $segments[] = ['type' => 'md', 'text' => $source];
                 $markdown[] = $source;
             } else if ($type === 'code' && trim($source) !== '') {
                 $document->code[] = $source;
-                $segments[] = ['type' => 'html', 'html' => self::render_code($source, $cell['outputs'] ?? [], $document->language)];
+                $outputs = self::entries($cell['outputs'] ?? []);
+                $segments[] = ['type' => 'html', 'html' => self::render_code($source, $outputs, $document->language)];
                 $markdown[] = "```{$document->language}\n{$source}\n```";
             }
         }
@@ -86,7 +87,7 @@ class notebook_parser {
         $html .= '<pre class="local-oercourses-code language-' . s($language) . '"><code>' . s(rtrim($source)) . '</code></pre>';
         $rendered = '';
         foreach ($outputs as $output) {
-            $rendered .= self::render_output($output);
+            $rendered .= self::render_output(self::entries($output));
         }
         if ($rendered !== '') {
             $html .= '<div class="local-oercourses-output">' . $rendered . '</div>';
@@ -156,6 +157,16 @@ class notebook_parser {
     }
 
     /**
+     * A list or object of a notebook. Files that other programs wrote can have a text or a number in its place.
+     *
+     * @param mixed $value Value
+     * @return array Empty when it is something else
+     */
+    public static function entries($value): array {
+        return is_array($value) ? $value : [];
+    }
+
+    /**
      * Joins notebook multi-line text, which is stored as a string or a list of lines.
      *
      * @param mixed $value Value
@@ -163,7 +174,7 @@ class notebook_parser {
      */
     public static function text($value): string {
         if (is_array($value)) {
-            return implode('', array_map('strval', $value));
+            return implode('', array_filter($value, 'is_scalar'));
         }
         return is_string($value) ? $value : '';
     }
@@ -175,7 +186,7 @@ class notebook_parser {
      * @return string
      */
     private static function strip_ansi($line): string {
-        return preg_replace('/\x1b\[[0-9;]*[A-Za-z]/', '', (string)$line);
+        return preg_replace('/\x1b\[[0-9;]*[A-Za-z]/', '', self::text($line));
     }
 
     /**

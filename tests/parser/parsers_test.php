@@ -71,6 +71,113 @@ final class parsers_test extends \advanced_testcase {
     }
 
     /**
+     * Notebooks as other programs write them: parts with an unexpected type are left out, the rest is read.
+     *
+     * @param array $notebook Notebook
+     * @param string[] $expected Texts in the result
+     * @dataProvider malformed_provider
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('malformed_provider')]
+    public function test_notebook_malformed(array $notebook, array $expected): void {
+        $json = json_encode($notebook);
+        $document = notebook_parser::parse($json, 'labs/damaged.ipynb');
+        $html = implode('', array_column($document->chapters, 'html'));
+        foreach ($expected as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        $this->assertStringNotContainsString('Array', $html);
+        $this->assertSame('ipynb', \local_oercourses\source\indexer::describe('labs/damaged.ipynb', $json)->filetype);
+        $this->assertIsArray(\local_oercourses\parser\question_extractor::predict_output($json));
+        $starter = \local_oercourses\parser\nbgrader_splitter::split($json)['starter'];
+        $this->assertSame('ipynb', notebook_parser::parse($starter, 'labs/damaged.ipynb')->kind);
+    }
+
+    /**
+     * Damaged notebooks.
+     *
+     * @return array<string, array{0: array, 1: string[]}>
+     */
+    public static function malformed_provider(): array {
+        $code = fn(array $fields): array => ['cells' => [
+            $fields + ['cell_type' => 'code', 'source' => "print(41 + 1)", 'outputs' => []],
+            ['cell_type' => 'markdown', 'source' => 'After it'],
+        ]];
+        $output = fn($data): array => $code(['outputs' => [['output_type' => 'execute_result', 'data' => $data]]]);
+        $both = ['print(41 + 1)', 'After it'];
+        $image = ['cell_type' => 'markdown', 'source' => 'See ![plot](attachment:a.png)'];
+        return [
+            'cells of other types' => [
+                ['cells' => ['text', 5, null, true, [], ['cell_type' => 'markdown', 'source' => 'After it']]],
+                ['After it'],
+            ],
+            'type of a cell is a list' => [['cells' => [['cell_type' => ['code'], 'source' => 'x'],
+                ['cell_type' => 'markdown', 'source' => 'After it']]], ['After it']],
+            'outputs are text' => [$code(['outputs' => '42']), $both],
+            'outputs are a number' => [$code(['outputs' => 42]), $both],
+            'text between outputs' => [$code(['outputs' => ['42', null, ['output_type' => 'stream', 'name' => 'stdout',
+                'text' => '43']]]), [...$both, '43']],
+            'type of an output is a list' => [$code(['outputs' => [['output_type' => ['stream'], 'text' => 'x']]]), $both],
+            'data is text' => [$output('42'), $both],
+            'data is a list' => [$output(['42']), $both],
+            'data with a nested list' => [$output(['text/plain' => ['4', ['x'], '2']]), [...$both, '42']],
+            'source with a nested list' => [$code(['source' => ['print(41', ['x'], ' + 1)']]), $both],
+            'source is an object' => [['cells' => [['cell_type' => 'code', 'source' => ['text' => ['x']]],
+                ['cell_type' => 'markdown', 'source' => 'After it']]], ['After it']],
+            'trace is a nested list' => [$code(['outputs' => [['output_type' => 'error', 'traceback' => [['x'], 'ValueError']]]]),
+                [...$both, 'ValueError']],
+            'trace is text' => [$code(['outputs' => [['output_type' => 'error', 'traceback' => 'ValueError']]]),
+                [...$both, 'ValueError']],
+            'attachments are text' => [['cells' => [$image + ['attachments' => 'a.png']]], ['See']],
+            'attachments with text' => [['cells' => [$image + ['attachments' => ['a.png' => 'x']]]], ['See']],
+            'metadata is text' => [['metadata' => 'python'] + $code([]), $both],
+            'language is a list' => [['metadata' => ['language_info' => ['name' => ['python']]]] + $code([]), $both],
+            'language is an object' => [['metadata' => ['language_info' => 'x', 'kernelspec' => ['language' => ['a' => 'b']]]] +
+                $code([]), $both],
+        ];
+    }
+
+    /**
+     * Four hundred notebooks with random damage are read or refused, and never stop the run with a PHP error.
+     */
+    public function test_notebook_random_damage(): void {
+        mt_srand(20261227);
+        $notebooks = array_map(
+            fn(string $name): array => json_decode(file_get_contents(__DIR__ . '/../fixtures/' . $name), true),
+            ['regression.ipynb', 'uebung.ipynb', 'ausgaben.ipynb']
+        );
+        $values = ['text', '', 0, -1, 2.5, true, false, null, [], ['a', ['b']], ['x' => ['y' => 1]], [[[]]], "\u{0}",
+            '### BEGIN SOLUTION'];
+        $damage = function (&$node, int $depth) use (&$damage, $values): void {
+            if (!is_array($node) || !$node || ($depth > 0 && mt_rand(0, 4) === 0)) {
+                $node = $values[mt_rand(0, count($values) - 1)];
+                return;
+            }
+            $damage($node[array_rand($node)], $depth + 1);
+        };
+        $read = 0;
+        for ($i = 0; $i < 400; $i++) {
+            $notebook = $notebooks[$i % count($notebooks)];
+            for ($j = mt_rand(1, 6); $j > 0 && is_array($notebook); $j--) {
+                $damage($notebook, 0);
+            }
+            $json = json_encode($notebook);
+            try {
+                $record = \local_oercourses\source\indexer::describe('labs/damaged.ipynb', $json);
+                $read++;
+                $this->assertSame('ipynb', $record->filetype);
+                $starter = \local_oercourses\parser\nbgrader_splitter::split($json)['starter'];
+                notebook_parser::parse($starter, 'labs/damaged.ipynb');
+            } catch (\moodle_exception $e) {
+                $this->assertSame('errornotebook', $e->errorcode, $json);
+            } catch (\Error $e) {
+                $this->fail($e->getMessage() . ' for ' . $json);
+            }
+            $this->assertIsArray(\local_oercourses\parser\question_extractor::predict_output($json));
+        }
+        $this->assertGreaterThan(300, $read);
+    }
+
+    /**
      * Markdown keeps maths, splits at headings and keeps only the preferred framework's code.
      */
     public function test_markdown(): void {

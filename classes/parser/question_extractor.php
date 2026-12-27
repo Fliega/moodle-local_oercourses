@@ -72,7 +72,7 @@ class question_extractor {
             return [];
         }
         $candidates = [];
-        foreach ($notebook['cells'] as $cell) {
+        foreach (notebook_parser::entries($notebook['cells']) as $cell) {
             if (($cell['cell_type'] ?? '') !== 'code') {
                 continue;
             }
@@ -85,7 +85,7 @@ class question_extractor {
                 continue;
             }
             $output = '';
-            foreach ($cell['outputs'] ?? [] as $out) {
+            foreach (notebook_parser::entries($cell['outputs'] ?? []) as $out) {
                 if (($out['output_type'] ?? '') === 'error') {
                     continue 2;
                 }
