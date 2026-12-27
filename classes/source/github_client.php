@@ -134,9 +134,17 @@ class github_client {
      * @throws \moodle_exception
      */
     public function resolve_commit(string $owner, string $repo, string $branch): ?string {
-        $data = $this->get_json($owner, $repo, 'commits/' . rawurlencode($branch), [], self::MAX_RESPONSE, [422]);
-        $sha = is_array($data) ? ($data['sha'] ?? null) : null;
-        return is_string($sha) && preg_match('/^[0-9a-f]{40}$/', $sha) ? $sha : null;
+        // Only the SHA as plain text. The JSON answer holds all changes of the commit, which can be larger than any limit.
+        $path = 'commits/' . rawurlencode($branch);
+        $sha = $this->get_body($owner, $repo, $path, [], self::MAX_RESPONSE, 'application/vnd.github.sha', [422]);
+        if ($sha === null) {
+            return null;
+        }
+        $sha = trim($sha);
+        if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
+            throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'no commit SHA');
+        }
+        return $sha;
     }
 
     /**
@@ -253,7 +261,6 @@ class github_client {
      * @param string $path Endpoint below /repos/{owner}/{repo}/
      * @param array $params Query parameters
      * @param int $maxbytes Largest response accepted
-     * @param int[] $missing Further status codes that mean "does not exist": GitHub answers 422 for unknown branches
      * @return array|null Decoded JSON, or null on 404
      * @throws \moodle_exception
      */
@@ -262,16 +269,48 @@ class github_client {
         string $repo,
         string $path,
         array $params,
-        int $maxbytes = self::MAX_RESPONSE,
-        array $missing = []
+        int $maxbytes = self::MAX_RESPONSE
     ): ?array {
+        $body = $this->get_body($owner, $repo, $path, $params, $maxbytes, 'application/vnd.github+json');
+        if ($body === null) {
+            return null;
+        }
+        $data = json_decode($body, true);
+        if (!is_array($data)) {
+            throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'HTTP 200');
+        }
+        return $data;
+    }
+
+    /**
+     * Performs a GET request against a repository endpoint and checks the status of the answer.
+     *
+     * @param string $owner Repository owner
+     * @param string $repo Repository name
+     * @param string $path Endpoint below /repos/{owner}/{repo}/
+     * @param array $params Query parameters
+     * @param int $maxbytes Largest response accepted
+     * @param string $accept Media type to ask for
+     * @param int[] $missing Further status codes that mean "does not exist": GitHub answers 422 for unknown branches
+     * @return string|null Body of the answer, or null on 404
+     * @throws \moodle_exception
+     */
+    private function get_body(
+        string $owner,
+        string $repo,
+        string $path,
+        array $params,
+        int $maxbytes,
+        string $accept,
+        array $missing = []
+    ): ?string {
         self::require_name($owner, $repo);
 
         $base = self::API . '/repos/' . rawurlencode($owner) . '/' . rawurlencode($repo);
         $url = new \moodle_url($path === '' ? $base : $base . '/' . $path, $params);
 
         $headers = [
-            'Accept: application/vnd.github+json',
+            'Accept: ' . $accept,
             'X-GitHub-Api-Version: 2022-11-28',
             'User-Agent: Moodle-local_oercourses',
         ];
@@ -293,10 +332,10 @@ class github_client {
         if ($ratelimited) {
             throw new \moodle_exception('errorratelimit', 'local_oercourses');
         }
-        if ($code !== 200 || !is_array($data)) {
+        if ($code !== 200) {
             throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'HTTP ' . $code);
         }
-        return $data;
+        return $body;
     }
 
     /**

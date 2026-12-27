@@ -69,7 +69,7 @@ for ($i = 1; $i <= (int)$options['modules']; $i++) {
 }
 $client = new fake_github_client($files);
 $source = registry::create((object)['name' => 'Open statistics ' . $run, 'repourl' => 'https://github.com/example-org/s' . $run,
-    'branch' => 'main', 'description' => 'Lessons "one" & two', 'licensespdx' => 'CC-BY-4.0', 'licensesource' => 'manual']);
+    'branch' => 'main', 'description' => 'Lessons "one" & two', 'licensespdx' => 'CC-BY-4.0', 'licensesource' => registry::ORIGIN_ADMIN]);
 $start = microtime(true);
 $stats = (new indexer($client))->index((int)$source->id);
 cli_writeln(sprintf('%d files indexed in %.1f s.', $stats['added'], microtime(true) - $start));

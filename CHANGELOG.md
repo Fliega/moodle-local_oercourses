@@ -25,6 +25,8 @@
 - The reason why a repository is refused is a sentence and no longer a code word.
 - Long file paths pushed the "Add to course" buttons over the edge of a phone.
 - Managers without site configuration no longer get a link to the settings, which they could not open.
+- A source whose newest commit is very large, such as "Zero to Mastery PyTorch", could not be indexed or checked for updates
+  ("response too large"). GitHub is now asked only for the number of the commit, not for all its changes.
 
 ## 0.4.5 (2026-12-25)
 

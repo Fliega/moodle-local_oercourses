@@ -137,6 +137,9 @@ No automatic test uses the network.
 - [ ] TP-75 Log out in a second tab, then press *Add to course*. Moodle asks for the login, nothing is changed.
 - [ ] TP-76 Open `sources.php?action=delete&id=1&confirm=1` and `updates.php?id=…&action=check` without `sesskey`: refused.
 - [ ] TP-77 Block the address of Pyodide in the browser and press *Run*: a message, and the button works again.
+- [ ] TP-79 Index a repository whose newest commit changes many files, for example "Zero to Mastery PyTorch" from the catalogue.
+  The index is complete, and *Check now* gives no message. A branch that does not exist is still reported as missing, and the
+  limit of GitHub as such. Auto: `outage_test`.
 
 ## Appearance
 

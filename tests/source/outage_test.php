@@ -62,6 +62,9 @@ final class outage_test extends \advanced_testcase {
             /** @var int Requests sent. */
             public int $sent = 0;
 
+            /** @var string[] Headers of the last request. */
+            public array $headers = [];
+
             /**
              * Constructor.
              *
@@ -83,6 +86,7 @@ final class outage_test extends \advanced_testcase {
              */
             protected function send(string $url, array $headers, int $maxbytes): array {
                 $this->sent++;
+                $this->headers = $headers;
                 $answer = array_shift($this->answers);
                 if ($answer instanceof \Throwable) {
                     throw $answer;
@@ -147,6 +151,38 @@ final class outage_test extends \advanced_testcase {
     public function test_unknown_branch(): void {
         $client = $this->client([['{"message":"No commit found for SHA: nobranch","status":"422"}', 422]]);
         $this->assertNull($client->resolve_commit('example-uni', 'kurs', 'nobranch'));
+    }
+
+    /**
+     * Only the SHA of the newest commit is asked for: with its changes, the answer can be larger than the limit.
+     */
+    public function test_commit_is_asked_without_changes(): void {
+        $sha = 'a16552001d963d078390d5bbdfc321e7e7c94bd1';
+        $client = $this->client([[$sha, 200], ['{"message":"Not Found","status":"404"}', 404]]);
+        $this->assertSame($sha, $client->resolve_commit('example-uni', 'kurs', 'main'));
+        $this->assertContains('Accept: application/vnd.github.sha', $client->headers);
+        $this->assertNull($client->resolve_commit('example-uni', 'gone', 'main'));
+    }
+
+    /**
+     * Refusals and answers that are no SHA do not count as a missing branch.
+     */
+    public function test_commit_errors(): void {
+        $answers = [
+            ['{"message":"API rate limit exceeded for 192.0.2.1."}', 403, 'errorratelimit'],
+            ['{"message":"Too many requests"}', 429, 'errorratelimit'],
+            ['{"message":"Git Repository is empty.","status":"409"}', 409, 'errorupstream'],
+            ['<html>Sign in to the network</html>', 200, 'errorupstream'],
+            ['', 200, 'errorupstream'],
+        ];
+        foreach ($answers as [$body, $code, $expected]) {
+            try {
+                $this->client([[$body, $code]])->resolve_commit('example-uni', 'kurs', 'main');
+                $this->fail('No error for ' . $body);
+            } catch (\moodle_exception $e) {
+                $this->assertSame($expected, $e->errorcode);
+            }
+        }
     }
 
     /**
