@@ -430,10 +430,15 @@ class course_assembler {
         foreach ($this->extensions as $extension) {
             try {
                 array_push($warnings, ...(array)$extension($build));
-            } catch (\moodle_exception $e) {
+            } catch (\Throwable $e) {
                 // The Book stands on its own; a failed extra activity is reported, not fatal.
+                $error = $e->getMessage();
+                if (!$e instanceof \moodle_exception) {
+                    debugging("local_oercourses: {$path}: " . $error, DEBUG_DEVELOPER);
+                    $error = get_string('errorunreadable', 'local_oercourses', s($path));
+                }
                 $warnings[] = get_string('warningextrafailed', 'local_oercourses', (object)[
-                    'title' => s($document->title), 'error' => $e->getMessage()]);
+                    'title' => s($document->title), 'error' => $error]);
             }
         }
 
@@ -468,7 +473,9 @@ class course_assembler {
             } else {
                 $document = $this->parse($path, $content);
             }
-        } catch (\Error $e) {
+        } catch (\moodle_exception $e) {
+            throw $e;
+        } catch (\Throwable $e) {
             // Reported for this module; the other modules are built.
             debugging("local_oercourses: {$path} could not be read: " . $e->getMessage(), DEBUG_DEVELOPER);
             throw new \moodle_exception('errorunreadable', 'local_oercourses', '', s($path));

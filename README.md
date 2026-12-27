@@ -106,9 +106,9 @@ Version 0.4.6, 26 and 27 December 2026:
 
 | What | How much |
 | --- | --- |
-| Unit tests | 263 tests with 2,230 checks on Moodle 5.3 (PostgreSQL and MariaDB) and Moodle 4.5 (PostgreSQL) |
+| Unit tests | 286 tests with 2,304 checks on Moodle 5.3 (PostgreSQL and MariaDB) and Moodle 4.5 (PostgreSQL) |
 | Browser tests | 11 scenarios in Chrome on Moodle 5.3, with accessibility checks of the builder and the registry |
-| Real sources | 878 modules indexed from the catalogue; courses of 40 and 60 modules (204 and 150 activities) |
+| Real sources | 878 modules indexed from the catalogue; courses of 40 and 60 modules (204 and 150 activities); a course of 37 files from eight repositories with 458 chapters checked at 390 and 1366 pixels |
 | Outage | GitHub refusing, hanging, answering with an error, and answering slowly, for index, build and updates |
 | AI | A 7B model on a laptop; also turned off, hanging, and answering with invalid or malicious text |
 | Rights | Pages and actions as visitor, student, teacher, tutor, course creator, manager and administrator |

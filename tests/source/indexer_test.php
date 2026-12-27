@@ -120,18 +120,55 @@ final class indexer_test extends \advanced_testcase {
     }
 
     /**
-     * A file that stops the parser with a PHP error counts as failed. The other files are read, and the run has an end.
+     * A file that stops the parser counts as failed. The other files are read, and the run has an end.
+     *
+     * @dataProvider parser_error_provider
+     * @param \Throwable $error What the parser throws
      */
-    public function test_file_that_stops_the_parser(): void {
+    #[\PHPUnit\Framework\Attributes\DataProvider('parser_error_provider')]
+    public function test_file_that_stops_the_parser(\Throwable $error): void {
         global $DB;
         $this->resetAfterTest();
         $source = $this->getDataGenerator()->get_plugin_generator('local_oercourses')->create_source(['licensespdx' => 'MIT']);
         $client = new fake_github_client(['a.md' => '# A', 'b.md' => '# B', 'c.md' => '# C']);
-        $client->errors['b.md'] = new \TypeError('must be of type array, string given');
+        $client->errors['b.md'] = $error;
         $stats = (new indexer($client))->index($source->id);
         $this->assertDebuggingCalled();
         $this->assertSame(['indexed', 2, 1], [$stats['status'], $stats['added'], $stats['failed']]);
         $this->assertSame($client->commit, $DB->get_field('local_oercourses_sources', 'commitsha', ['id' => $source->id]));
+    }
+
+    /**
+     * Errors of a parser.
+     *
+     * @return array[]
+     */
+    public static function parser_error_provider(): array {
+        return [
+            'PHP error' => [new \TypeError('must be of type array, string given')],
+            'other exception' => [new \RuntimeException('internal detail')],
+        ];
+    }
+
+    /**
+     * A text that the Markdown library cannot convert is left out of the index, the files next to it are read.
+     */
+    public function test_file_the_library_cannot_convert(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $source = $this->getDataGenerator()->get_plugin_generator('local_oercourses')->create_source(['licensespdx' => 'MIT']);
+        $client = new fake_github_client([
+            'a.md' => '# A',
+            'b.md' => "# B\n\nText <table that never ends " . str_repeat('word ', 200000),
+            'c.md' => '# C',
+        ]);
+        $stats = (new indexer($client))->index($source->id);
+        $this->assertDebuggingCalled();
+        $this->assertSame(['indexed', 2, 1], [$stats['status'], $stats['added'], $stats['failed']]);
+        $this->assertSame(['a.md', 'c.md'], array_values($DB->get_fieldset_sql(
+            'SELECT filepath FROM {local_oercourses_index} WHERE sourceid = ? ORDER BY filepath',
+            [$source->id]
+        )));
     }
 
     /**

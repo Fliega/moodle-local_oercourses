@@ -245,6 +245,13 @@ final class parsers_test extends \advanced_testcase {
             'price' => ["It costs \$5:\n- \$10 later", "It costs \$5:\n\n- \$10 later"],
             'after code' => ["\x60\x60\x60\nx\n\x60\x60\x60\nThen:\n- one", "\x60\x60\x60\nx\n\x60\x60\x60\n\nThen:\n\n- one"],
             'after a closed HTML block' => ["<div>\n\nx\n\n</div>\n\nThen:\n- one", "<div>\n\nx\n\n</div>\n\nThen:\n\n- one"],
+            'in a quote' => ["> Text:\n> - one\n> - two\n\nNext", "> Text:\n>\n> - one\n> - two\n\nNext"],
+            'in a quote of a quote' => ["> > Text:\n> > * one", "> > Text:\n> >\n> > * one"],
+            'after a quote' => ["> **Resources:**\n  * one\n  * two", "> **Resources:**\n\n  * one\n  * two"],
+            'after a quote with a second line' => ["> A\nand B\n- one", "> A\nand B\n\n- one"],
+            'paragraph with an indent' => ["Text\n\n Note that\n* one\n* two", "Text\n\nNote that\n\n* one\n* two"],
+            'after indented code' => ["Text\n\n    x = 1\n1. one\n1. two", "Text\n\n    x = 1\n\n1. one\n1. two"],
+            'text after indented code' => ["Text\n\n    x = 1\nThen:\n- one", "Text\n\n    x = 1\n\nThen:\n\n- one"],
             'two paragraphs' => ["A:\n- one\n\nB:\n1. two", "A:\n\n- one\n\nB:\n\n1. two"],
         ];
     }
@@ -285,8 +292,11 @@ final class parsers_test extends \advanced_testcase {
             'comment' => ["<!-- note\n\nkeys:\n- a\n-->"],
             'table' => ["| a | b |\n|---|---|\n| - x | y |\n- x | y"],
             'table without outer lines' => ["a | b\n--- | ---\n- x | y\n* x | y"],
-            'quote' => ["> Text\n> - a\n> 1. b"],
-            'list after a quote' => ["> Text\n- a"],
+            'quote with a list and code' => ["> Text\n>\n> - a\n>   - b\n>\n> \x60\x60\x60\n> keys:\n> - a\n> \x60\x60\x60"],
+            'quote with a table' => ["> | a | b |\n> |---|---|\n> - x | y"],
+            'quote in a list' => ["- a\n\n  > Text\n  > - x\n- b"],
+            'quoted text with a year' => ["> The year was\n> 1986. What a year"],
+            'code after a list' => ["- a\n\n      code\n- b"],
             'list with an empty line before' => ["Text\n\n- a\n- b\n\n1. c"],
             'nested list' => ["- a\n  - b\n    - c\n- d"],
             'paragraph in a list' => ["- a\n\n  Text\n  - b"],
@@ -315,11 +325,60 @@ final class parsers_test extends \advanced_testcase {
     }
 
     /**
+     * Numbers between dollars are formulas, prices are not. A title shows neither dollars nor marks of formulas.
+     */
+    public function test_numbers_as_formulas(): void {
+        $html = markdown_renderer::to_html('With $1$, $0.5$ and $10,000$ samples it costs $5 or $10.');
+        $this->assertSame(
+            '<p>With \(1\), \(0.5\) and \(10,000\) samples it costs $5 or $10.</p>',
+            trim($html)
+        );
+        $this->assertSame('p-value and F1 for $5 or $10', splitter::plain('$p$-value and $F1$ for $5 or $10'));
+        $this->assertSame('Learning rate $\alpha$', splitter::plain('Learning rate $\alpha$'));
+    }
+
+    /**
+     * Formulas are found with doubled backslashes, as in files for Jekyll, and across a line break, but not across blocks.
+     */
+    public function test_formulas_in_other_notations(): void {
+        $this->assertSame(
+            '<p>Weights \(W\) and \(x_i\), \(a_1 *' . "\n" . ' b_1\).</p>',
+            trim(markdown_renderer::to_html('Weights \\\\(W\\\\) and \\\\( x_i \\\\), $a_1 *' . "\n" . ' b_1$.'))
+        );
+        $this->assertStringContainsString('$$x_1 * y_1$$', markdown_renderer::to_html('\\\\[x_1 * y_1\\\\]'));
+        $long = 'Text $5 ' . str_repeat('word ', 20000);
+        $this->assertSame('<p>' . trim($long) . '</p>', trim(markdown_renderer::to_html($long)));
+        foreach (["- $5\n- 6$ off", "It costs $5\n\n6$ off", "Pay $5\n# 6$ off", "Pay $5 for\nit or $6"] as $markdown) {
+            $this->assertStringNotContainsString('\(', markdown_renderer::to_html($markdown));
+        }
+    }
+
+    /**
+     * Notebooks saved as MyST Markdown show their code, not the settings of the cells.
+     */
+    public function test_myst_notebook(): void {
+        $fence = "\x60\x60\x60";
+        $document = markdown_parser::parse("---\nkernelspec:\n  name: python3\n---\n\n+++ {\"id\": \"a1\"}\n\n# Arrays\n\n" .
+            "$fence{code-cell} ipython3\n---\nid: b2\n---\nimport numpy\n$fence\n\n+++\n\nText\n\n" .
+            "$fence{code-cell}\n:id: c3\n:tags: [hide]\n\nx = 1\n$fence\n", 'arrays.md');
+        $this->assertSame(["import numpy\n", "\nx = 1\n"], $document->code);
+        $this->assertSame('Arrays', $document->title);
+        $html = implode('', array_column($document->chapters, 'html'));
+        foreach (['+++', 'id', '---', 'tags'] as $text) {
+            $this->assertStringNotContainsString($text, strip_tags($html));
+        }
+        $diff = "Text\n\n+++\n\n" . $fence . "diff\n+++ b/file\n$fence\n";
+        $this->assertStringContainsString('<p>+++</p>', markdown_parser::parse($diff, 'x.md')->chapters[0]['html']);
+    }
+
+    /**
      * Book-style roles become plain text.
      */
     public function test_strip_roles(): void {
         $text = "Intro :cite:\x60Gauss.1809,Legendre.1805\x60 see :numref:\x60fig_x\x60.\n:label:\x60sec_x\x60\nNext";
         $this->assertSame("Intro [Gauss.1809, Legendre.1805] see fig_x.\nNext", markdown_renderer::strip_roles($text));
+        $tabs = ":begin_tab:\x60pytorch\x60\n[Discussions](https://example.org)\n:end_tab:\n";
+        $this->assertSame("[Discussions](https://example.org)\n", markdown_renderer::strip_roles($tabs));
     }
 
     /**
@@ -401,5 +460,66 @@ final class parsers_test extends \advanced_testcase {
         $this->assertSame('a result with p<0.05 in the test', $terms[0]['definition']);
         $objectives = question_extractor::objectives("## Learning objectives\n\n- Explain why p<0.05 is a convention\n");
         $this->assertSame(['Explain why p<0.05 is a convention'], $objectives);
+    }
+
+    /**
+     * A tag whose end comes late or never overflows the pattern compiler of PHP. The text is still converted, and the
+     * settings of PHP are as before.
+     */
+    public function test_markdown_with_open_tag(): void {
+        $settings = fn(): array => array_map('ini_get', ['pcre.jit', 'pcre.recursion_limit', 'pcre.backtrack_limit']);
+        $before = $settings();
+        foreach (['', '>'] as $end) {
+            $html = markdown_renderer::to_html(
+                "Use <table that ends late\n" . str_repeat('word ', 5000) . $end . "\n\n- *first*\n- second\n"
+            );
+            $this->assertSame(5000, substr_count($html, 'word'));
+            $this->assertStringContainsString('<li><em>first</em></li>', $html);
+        }
+        $this->assertSame($before, $settings());
+    }
+
+    /**
+     * A text the library cannot convert ends with an exception soon, never with an empty or shorter text.
+     *
+     * @dataProvider unconvertible_provider
+     * @param string $markdown Text
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unconvertible_provider')]
+    public function test_markdown_unconvertible(string $markdown): void {
+        $jit = ini_get('pcre.jit');
+        $start = hrtime(true);
+        try {
+            markdown_renderer::to_html($markdown);
+            $this->fail('No exception');
+        } catch (\RuntimeException $e) {
+            $this->assertLessThan(30, (hrtime(true) - $start) / 1e9);
+        }
+        $this->assertSame($jit, ini_get('pcre.jit'));
+        $this->assertSame("<p>Next <em>text</em></p>\n", markdown_renderer::to_html('Next *text*'));
+    }
+
+    /**
+     * Texts that are too much for the library.
+     *
+     * @return array[]
+     */
+    public static function unconvertible_provider(): array {
+        return [
+            'one tag never ends' => ['Text <table ' . str_repeat('word ', 200000)],
+            'many tags never end' => [str_repeat('word <p b ', 20000)],
+            'many comments never end' => [str_repeat('<!-- word ', 20000)],
+            'line that the library drops' => [str_repeat('| word ', 20000)],
+        ];
+    }
+
+    /**
+     * Texts without anything to show stay empty and are no error.
+     */
+    public function test_markdown_without_output(): void {
+        foreach (['', " \n\t\n", "[a]: https://example.org\n", "[^1]: Unused note\n", "*[HTML]: Hypertext\n"] as $markdown) {
+            $this->assertSame('', trim(markdown_renderer::to_html($markdown)));
+        }
+        $this->assertSame('<!-- note -->', trim(markdown_renderer::to_html('<!-- note -->')));
     }
 }

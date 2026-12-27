@@ -440,9 +440,13 @@ final class course_assembler_test extends \advanced_testcase {
     }
 
     /**
-     * A file that stops the parser with a PHP error is reported for its module; the rest of the course is built.
+     * A file that stops the parser is reported for its module; the rest of the course is built.
+     *
+     * @dataProvider parser_error_provider
+     * @param \Throwable|null $error What the parser throws, or null for a text that the Markdown library cannot convert
      */
-    public function test_file_that_stops_the_parser(): void {
+    #[\PHPUnit\Framework\Attributes\DataProvider('parser_error_provider')]
+    public function test_file_that_stops_the_parser(?\Throwable $error): void {
         $this->resetAfterTest();
         [$client, $category, , $ids] = $this->setup_sources();
         $id = (int)job_manager::create(
@@ -451,11 +455,22 @@ final class course_assembler_test extends \advanced_testcase {
             false
         )->id;
         $assembler = new class ($client) extends course_assembler {
+            /** @var \Throwable|null Error of the parser. */
+            public ?\Throwable $error = null;
+
             #[\Override]
             public function parse(string $path, string $content): \local_oercourses\parser\document {
-                return str_ends_with($path, '.ipynb') ? throw new \TypeError('internal detail') : parent::parse($path, $content);
+                if (str_ends_with($path, '.ipynb')) {
+                    if ($this->error) {
+                        throw $this->error;
+                    }
+                    $path = 'broken.md';
+                    $content = 'Text <table that never ends ' . str_repeat('word ', 200000);
+                }
+                return parent::parse($path, $content);
             }
         };
+        $assembler->error = $error;
         $job = $assembler->run($id);
         $this->assertDebuggingCalled();
         $this->assertSame(job_manager::STATUS_COMPLETED, $job->status);
@@ -465,6 +480,19 @@ final class course_assembler_test extends \advanced_testcase {
         );
         $this->assertStringNotContainsString('internal detail', $job->message);
         $this->assertCount(1, get_fast_modinfo($job->courseid)->get_instances_of('book'));
+    }
+
+    /**
+     * Errors of a parser.
+     *
+     * @return array[]
+     */
+    public static function parser_error_provider(): array {
+        return [
+            'PHP error' => [new \TypeError('internal detail')],
+            'other exception' => [new \RuntimeException('internal detail')],
+            'text the library cannot convert' => [null],
+        ];
     }
 
     /**

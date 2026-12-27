@@ -128,8 +128,8 @@ class indexer {
                     throw new \moodle_exception('errorfilenotfound', 'local_oercourses', '', s($path));
                 }
                 $record = self::describe($path, $content, $framework);
-            } catch (\moodle_exception | \Error $e) {
-                // A file the parser stumbles over with a PHP error must not keep the others out of the index.
+            } catch (\Throwable $e) {
+                // A file the parser stumbles over, with whatever error, must not keep the others out of the index.
                 if (($e->errorcode ?? '') === 'errorratelimit' || github_client::is_paused()) {
                     throw $e;
                 }

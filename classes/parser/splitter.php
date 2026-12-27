@@ -160,6 +160,8 @@ class splitter {
         $text = preg_replace('/!?\[([^\]]*)\]\([^)]*\)/', '$1', $text);
         $text = markdown_renderer::strip_html($text);
         $text = preg_replace('/(\*\*|__|\*|_|\x60)(.+?)\1/', '$2', $text);
+        // Titles are shown without formulas, so a plain one such as "$p$" loses its dollars.
+        $text = preg_replace('/(?<![\\\\$\w])\$(?=\S)([^$\\\\]+)(?<=\S)\$(?![\w$])/', '$1', $text);
         $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         // Moodle cuts a name off at a "<" that has no space behind it.
         $text = preg_replace('/<(?=\S)/', '< ', $text);

@@ -117,7 +117,17 @@ No automatic test uses the network.
   cell. A notebook without `cells` counts as failed in the index, the other files are found. Auto: `parsers_test`, `indexer_test`.
 - [ ] TP-49 Build a Book from a README with "You need:" and directly below it "- Python", "- NumPy". The Book shows a list. A line
   "1986. What a year" in the middle of a paragraph stays text, and so do lines with "-" in code, tables and formulas.
-  Auto: `parsers_test`.
+  Two more places for a list: below "> Text:" with "> - one", and below a quote with "- one". Auto: `parsers_test`.
+- [ ] TP-37 Add two files to your repository: `long.md` with "Use <table to" and 5,000 words after it, and `broken.md` with "Text
+  <table that never ends" and 200,000 words after it. Index the source: `long.md` is found, `broken.md` counts as failed, all
+  other files are there. If a file only becomes unreadable after it was put into the course, the request names it with "could
+  not be read" and the other Books are built. Auto: `parsers_test`, `indexer_test`, `course_assembler_test`.
+- [ ] TP-38 Build Books from these files and look at them at 390 and 1366 pixels. Auto: `parsers_test`.
+  Dive into Deep Learning, "Statistics": numbers such as 1 and 0.05 have no dollar signs, a chapter is called "p-value", no colon
+  stands below "Discussions".
+  Stanford CS231n, "Linear classify": all formulas in the text are set as formulas, no `\\(` is left.
+  JAX AI Stack, "JAX for PyTorch users": the code starts with `import jax`, without lines such as `id:` or `+++`.
+  A price in another file ("$5 and $10") keeps its dollar signs.
 
 ## Updates and copies (teacher)
 
@@ -182,6 +192,10 @@ GitHub. To repeat it:
 4. Go through TP-30 to TP-33 and TP-50 to TP-53 with a small repository of your own.
 5. Go through TP-60 to TP-62 and all cases under "Failures".
 6. Back up and restore the course twice.
+7. Build one course of 37 files from eight sources of the catalogue: Dive into Deep Learning, Stanford CS231n, JAX AI Stack,
+   Zero to Mastery PyTorch, ML for Beginners, Data Science for Beginners, and the two courses of Hugging Face with files in
+   Spanish, French, Chinese and Russian. Open all chapters at 390 and 1366 pixels. Look for source text of lists, formulas and
+   tables, missing pictures, and parts that reach over the edge.
 
 | Measured with 0.4.6, 26 December 2026 | Result | Limit |
 |---|---|---|
@@ -193,6 +207,7 @@ GitHub. To repeat it:
 | Course with one AI introduction and drafts for 4 modules | 52 s | 180 s for one answer |
 | The same with a model that never answers | 362 s | 6 min 30 s |
 | Repair of 52 Books out of 373 | 0.1 s | 1 min |
+| Markdown file of 78 KB that needs the slower way of conversion (27 December 2026) | 0.1 s | 10 s |
 
 ## Tracing a bug
 
