@@ -52,7 +52,7 @@ class markdown_renderer {
         $parser->code_class_prefix = 'language-';
         $parser->code_attr_on_pre = true;
         $parser->hashtag_protection = true;
-        $html = $parser->transform($protected);
+        $html = $parser->transform(self::separate_lists($protected));
 
         return self::restore_math($html, $formulas);
     }
@@ -140,6 +140,106 @@ class markdown_renderer {
             $out .= $part;
         }
         return [$out, $formulas];
+    }
+
+    /**
+     * Puts an empty line between a paragraph and the list directly after it.
+     *
+     * The Markdown library needs that line, GitHub does not. As in CommonMark, a bullet or the number 1 starts a list
+     * there and any other number is text. Only plain paragraphs without indentation are looked at: code, HTML blocks,
+     * tables, quotes and the contents of lists stay as they are.
+     *
+     * @param string $markdown Markdown, without the formulas that protect_math() takes out
+     * @return string
+     */
+    public static function separate_lists(string $markdown): string {
+        $lines = preg_split('/\r\n|\n|\r/', $markdown);
+        $out = [];
+        // The lines of the current paragraph, or null inside of any other block.
+        $paragraph = [];
+        // Pattern of the line that ends a code block or a comment, and the open HTML element.
+        $end = null;
+        $tag = null;
+        $depth = 0;
+        // Line of the last end tag for each element.
+        $closed = [];
+        foreach ($lines as $i => $line) {
+            if (str_contains($line, '</') && preg_match_all('~</([a-z][\w-]*)~i', $line, $m)) {
+                $closed = array_fill_keys(array_map('strtolower', $m[1]), $i) + $closed;
+            }
+        }
+        foreach ($lines as $i => $line) {
+            if ($end !== null) {
+                $end = preg_match($end, $line) ? null : $end;
+                $paragraph = $end === null ? [] : null;
+            } else if ($tag === null && preg_match('/^\s*(\x60{3,}|~{3,})[^\x60]*$/', $line, $m)) {
+                $end = '/^\s*' . $m[1] . $m[1][0] . '*\s*$/';
+                $paragraph = null;
+            } else if ($tag === null && preg_match('/^\s*<!--(?!.*-->)/', $line)) {
+                $end = '/-->/';
+                $paragraph = null;
+            } else if ($tag !== null || preg_match('~^\s*</?[a-z]~i', $line)) {
+                if ($tag === null && preg_match('~^\s*<([a-z][\w-]*)~i', $line, $m)) {
+                    // An element that is never closed ends with the next empty line.
+                    $tag = ($closed[strtolower($m[1])] ?? -1) >= $i ? $m[1] : null;
+                }
+                if ($tag !== null) {
+                    $depth += preg_match_all("~<$tag\\b~i", $line) - preg_match_all("~</$tag\\b~i", $line);
+                    [$tag, $depth] = $depth > 0 ? [$tag, $depth] : [null, 0];
+                }
+                $paragraph = null;
+            } else if (trim($line) === '' || preg_match('/^#{1,6}\s/', $line)) {
+                $paragraph = [];
+            } else if ($paragraph === []) {
+                // The first line shows what the block is.
+                $other = '/^(?:[\s>|:]|[*+-]\s|\d+[.)]\s|\*?\[[^\]]+\]:)/';
+                $paragraph = preg_match($other, $line) ? null : [$line];
+            } else if ($paragraph !== null) {
+                if (preg_match('/^ {0,3}(?:=+|-+|([*_-])(?:[ \t]*\1){2,})[ \t]*$/', $line)) {
+                    // A rule, or the line under a heading.
+                    $paragraph = [];
+                } else if (preg_match('/^:\s|^(?=.*\|)(?=.*-)[\s|:-]+$/', $line)) {
+                    // A definition, or the second line of a table.
+                    $paragraph = null;
+                } else if (preg_match('/^ {0,3}(?:[*+-]|1\.)[ \t]+\S/', $line)) {
+                    if (!self::formula_open(implode("\n", $paragraph), $lines, $i)) {
+                        $out[] = '';
+                    }
+                    $paragraph = null;
+                } else {
+                    $paragraph[] = $line;
+                }
+            }
+            $out[] = $line;
+        }
+        return implode("\n", $out);
+    }
+
+    /**
+     * Whether a paragraph stops in the middle of a formula, so that the "-" of the next line can be a minus.
+     *
+     * @param string $before Paragraph so far
+     * @param string[] $lines All lines
+     * @param int $next Number of the line after the paragraph so far
+     * @return bool
+     */
+    private static function formula_open(string $before, array $lines, int $next): bool {
+        foreach (['\\(' => '\\)', '\\[' => '\\]', '\\begin{' => '\\end{'] as $open => $close) {
+            if (substr_count($before, $open) > substr_count($before, $close)) {
+                return true;
+            }
+        }
+        $before = preg_replace('/\x60[^\x60]*\x60|\\\\\$/', '', $before);
+        if (substr_count($before, '$') % 2 === 0) {
+            return false;
+        }
+        // A single dollar can be a price. It opens a formula only if the same paragraph closes it.
+        for ($i = $next; $i < count($lines) && trim($lines[$i]) !== ''; $i++) {
+            if (preg_match('/(?<=[^\s\\\\])\$(?![\w$])/', $lines[$i])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

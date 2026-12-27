@@ -210,6 +210,111 @@ final class parsers_test extends \advanced_testcase {
     }
 
     /**
+     * A list directly after a paragraph becomes a list, as on GitHub.
+     *
+     * @dataProvider list_after_paragraph_provider
+     * @param string $markdown Text without an empty line before the list
+     * @param string $expected The same text with it
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('list_after_paragraph_provider')]
+    public function test_list_after_paragraph(string $markdown, string $expected): void {
+        $html = markdown_renderer::to_html($markdown);
+        $this->assertMatchesRegularExpression('~<[uo]l>~', $html);
+        $this->assertSame(markdown_renderer::to_html($expected), $html);
+    }
+
+    /**
+     * Lists that may interrupt a paragraph.
+     *
+     * @return array
+     */
+    public static function list_after_paragraph_provider(): array {
+        return [
+            'hyphen' => ["As follows:\n- one\n- two", "As follows:\n\n- one\n- two"],
+            'asterisk' => ["As follows:\n* one\n* two", "As follows:\n\n* one\n* two"],
+            'plus' => ["As follows:\n+ one", "As follows:\n\n+ one"],
+            'number 1' => ["Steps:\n1. one\n2. two", "Steps:\n\n1. one\n2. two"],
+            'longer paragraph' => ["A line\nand a second\n- one", "A line\nand a second\n\n- one"],
+            'hard break' => ["Steps:  \n- one", "Steps:\n\n- one"],
+            'indented by three' => ["Steps:\n   - one\n   - two", "Steps:\n\n   - one\n   - two"],
+            'tab after the marker' => ["Steps:\n-\tone", "Steps:\n\n-\tone"],
+            'Windows line ends' => ["Steps:\r\n- one\r\n- two", "Steps:\n\n- one\n- two"],
+            'after a heading' => ["#### Goals\nYou learn:\n- one", "#### Goals\n\nYou learn:\n\n- one"],
+            'nested' => ["Steps:\n- one\n  - inner\n- two", "Steps:\n\n- one\n  - inner\n- two"],
+            'formula and emphasis' => ["With *care* and \$x\$:\n- *one* \$-y\$", "With *care* and \$x\$:\n\n- *one* \$-y\$"],
+            'price' => ["It costs \$5:\n- \$10 later", "It costs \$5:\n\n- \$10 later"],
+            'after code' => ["\x60\x60\x60\nx\n\x60\x60\x60\nThen:\n- one", "\x60\x60\x60\nx\n\x60\x60\x60\n\nThen:\n\n- one"],
+            'after a closed HTML block' => ["<div>\n\nx\n\n</div>\n\nThen:\n- one", "<div>\n\nx\n\n</div>\n\nThen:\n\n- one"],
+            'two paragraphs' => ["A:\n- one\n\nB:\n1. two", "A:\n\n- one\n\nB:\n\n1. two"],
+        ];
+    }
+
+    /**
+     * Texts with similar lines that are no list after a paragraph stay as they are.
+     *
+     * @dataProvider no_list_provider
+     * @param string $markdown Markdown
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('no_list_provider')]
+    public function test_no_list_after_paragraph(string $markdown): void {
+        $this->assertSame($markdown, markdown_renderer::separate_lists($markdown));
+    }
+
+    /**
+     * Texts that must not change.
+     *
+     * @return array
+     */
+    public static function no_list_provider(): array {
+        return [
+            'other number' => ["The year was\n1986. What a year"],
+            'number 2' => ["Text\n2. two\n3. three"],
+            'number 10' => ["Text\n10. ten"],
+            'fenced code' => ["\x60\x60\x60yaml\nkeys:\n- a\n- b\n\x60\x60\x60"],
+            'tilde fence with an empty line' => ["~~~\nx\n\nkeys:\n- a\n~~~"],
+            'longer fence' => ["\x60\x60\x60\x60\n\x60\x60\x60\nkeys:\n- a\n\x60\x60\x60\nkeys:\n- a\n\x60\x60\x60\x60"],
+            'fence after a paragraph' => ["Text\n\x60\x60\x60\nkeys:\n- a\n\x60\x60\x60"],
+            'fence in a list' => ["1. one\n\n   \x60\x60\x60\nkeys:\n- a\n   \x60\x60\x60"],
+            'fence that never ends' => ["\x60\x60\x60\nkeys:\n- a"],
+            'indented code' => ["    keys:\n    - a\n\n    more:\n    - b"],
+            'tab as indent' => ["\tkeys:\n\t- a"],
+            'list line indented by four' => ["Text\n    - a"],
+            'HTML block' => ["<div>\nText\n- a\n</div>"],
+            'HTML block with empty lines' => ["<div>\n<div>\n\nText\n- a\n\n</div>\n\nText\n- a\n</div>"],
+            'pre' => ["<pre>\n\nkeys:\n- a\n</pre>"],
+            'comment' => ["<!-- note\n\nkeys:\n- a\n-->"],
+            'table' => ["| a | b |\n|---|---|\n| - x | y |\n- x | y"],
+            'table without outer lines' => ["a | b\n--- | ---\n- x | y\n* x | y"],
+            'quote' => ["> Text\n> - a\n> 1. b"],
+            'list after a quote' => ["> Text\n- a"],
+            'list with an empty line before' => ["Text\n\n- a\n- b\n\n1. c"],
+            'nested list' => ["- a\n  - b\n    - c\n- d"],
+            'paragraph in a list' => ["- a\n\n  Text\n  - b"],
+            'paragraph in a numbered list' => ["1. a\n\n   Text\n   - b"],
+            'other kind of list' => ["- a\n1. b"],
+            'definition list' => ["Term\n: Meaning\n- a"],
+            'heading with underline' => ["Heading\n---\n\nHeading\n-\n"],
+            'rules' => ["Text\n* * *\nText\n- - -\nText\n***\nText\n---"],
+            'emphasis' => ["Text\n*word* and more\n**bold** text\n-word\n*"],
+            'number without a space' => ["Text\n1.5 metres\n1.) x"],
+            'inline formula over two lines' => ["Let \$a\n- b\$ be small"],
+            'inline formula with brackets' => ["Let \\(a\n- b\\) be small"],
+            'environment' => ["\\begin{aligned}\na\n- b\n\\end{aligned}"],
+        ];
+    }
+
+    /**
+     * Formulas that contain lines like those of a list stay complete.
+     */
+    public function test_formulas_with_minus_lines(): void {
+        foreach (["\$\$a\n- b\n+ c\$\$", "\\[a\n- b\n+ c\\]", "\\begin{align}a\n- b\n+ c\\end{align}"] as $formula) {
+            $html = markdown_renderer::to_html("Text\n$formula\nText:\n- one");
+            $this->assertStringContainsString("a\n- b\n+ c", $html);
+            $this->assertSame(1, substr_count($html, '<li>'));
+        }
+    }
+
+    /**
      * Book-style roles become plain text.
      */
     public function test_strip_roles(): void {

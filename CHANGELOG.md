@@ -17,6 +17,8 @@
 - Images whose description contains a formula were shown with the rest of the description as text next to them, and
   labels of formulas (`:eqlabel:`) appeared in Books made from Dive into Deep Learning. A background task repairs the
   Books built earlier.
+- A list directly after a paragraph, without an empty line, was shown as running text. It is now a list, as on GitHub. Books
+  built earlier get it with the next update of their source file.
 - An update of a Book that was interrupted, for example by a time limit, left the Book empty.
 - In a copied or restored course, Books that nobody had edited counted as edited when they contained links to other
   modules, so updates only added hidden copies.

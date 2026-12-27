@@ -115,6 +115,9 @@ No automatic test uses the network.
 - [ ] TP-48 Put a notebook into your repository whose JSON has `"outputs": "42"` in one cell and `"attachments": "a.png"` in another.
   Index the source and build a course from this file and a second one. Both Books are there, with the code of the damaged
   cell. A notebook without `cells` counts as failed in the index, the other files are found. Auto: `parsers_test`, `indexer_test`.
+- [ ] TP-49 Build a Book from a README with "You need:" and directly below it "- Python", "- NumPy". The Book shows a list. A line
+  "1986. What a year" in the middle of a paragraph stays text, and so do lines with "-" in code, tables and formulas.
+  Auto: `parsers_test`.
 
 ## Updates and copies (teacher)
 
