@@ -102,7 +102,7 @@ drafts need an AI provider with text generation.
 
 ## Quality
 
-Version 0.4.6, 26 December 2026:
+Version 0.4.6, 26 and 27 December 2026:
 
 | What | How much |
 | --- | --- |

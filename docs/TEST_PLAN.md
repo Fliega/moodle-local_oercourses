@@ -91,8 +91,9 @@ No automatic test uses the network.
   administrator, nothing is changed. Delete the data of the first one (*Data requests*) and try again: the second one now
   finds the modules. The same after deleting the account of the first one. Auto: `custom_import_test`.
 - [ ] TP-35 Request a course from a repository you added. Before the ad hoc tasks run, a manager takes the right
-  `local/oercourses:usecustomrepos` away. The request fails and says that you may no longer build from your repositories. The course
-  builder shows the same message. Auto: `test_lost_right_for_own_repositories`.
+  `local/oercourses:usecustomrepos` away in every category, because the right in one of them is enough. The request fails and
+  says that you may no longer build from your repositories. The course builder shows the same message.
+  Auto: `test_lost_right_for_own_repositories`.
 
 ## Building courses (course creator)
 
