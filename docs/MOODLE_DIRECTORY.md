@@ -10,7 +10,7 @@ Build Moodle courses from open educational resources (OER) on GitHub, with licen
 
 ## Description
 
-`Local plugin` `local/oercourses`
+`Local plugin [local/oercourses]`
 
 The best chapter is in one open textbook, the best exercise in another. Search both, pick what you need, and Moodle builds a course from it. For course creators; no other plugin is needed.
 
