@@ -22,7 +22,7 @@ namespace local_oercourses\event;
  * Event fired when a user asked for a source to be indexed now instead of waiting for the daily task.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

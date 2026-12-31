@@ -38,7 +38,7 @@ require_once(__DIR__ . '/../fixtures/fake_github_client.php');
  * Tests for the steps that run once all modules of a course are built, with real course requests.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oercourses\builder\extensions

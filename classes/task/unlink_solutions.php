@@ -28,7 +28,7 @@ use local_oercourses\sync\upstream_watcher;
  * It can run again after an interruption: content without such a link stays as it is.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

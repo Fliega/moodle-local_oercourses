@@ -131,6 +131,7 @@ No automatic test uses the network.
   Stanford CS231n, "Linear classify": all formulas in the text are set as formulas, no `\\(` is left.
   JAX AI Stack, "JAX for PyTorch users": the code starts with `import jax`, without lines such as `id:` or `+++`.
   A price in another file ("$5 and $10") keeps its dollar signs.
+- [ ] TP-100 Chapter with an image wider than the page, at 1366 and 390 pixels: the whole image is visible. *Automatic: test_images_fit*
 
 ## Updates and copies (teacher)
 

@@ -24,7 +24,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * Tests for the module search: query parsing, matching across fields, ranking and the fallback to any word.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oercourses\generation\search_query

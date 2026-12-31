@@ -26,7 +26,7 @@ namespace local_oercourses\generation;
  * term when it matches any variant. The vocabulary is local, so the search works offline.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

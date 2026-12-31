@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 (2026-12-31)
+
+### Fixed
+
+- Wide images were cut off in the chapters of a book. They now shrink to the width of the page. Books built earlier get this when they are
+  built again.
+
 ## 1.0.0 (2026-12-27)
 
 First stable version.

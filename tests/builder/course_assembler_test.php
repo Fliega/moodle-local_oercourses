@@ -37,7 +37,7 @@ require_once(__DIR__ . '/../fixtures/fake_github_client.php');
  * Tests for course generation: jobs, the assembler, the Book builder and the asset localiser.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \local_oercourses\builder\course_assembler
@@ -356,6 +356,27 @@ final class course_assembler_test extends \advanced_testcase {
         $this->assertStringNotContainsString('@@PLUGINFILE@@/second.png', $html);
         $this->assertStringContainsString('example-uni/kurs', $html);
         $this->assertCount(1, $localizer->warnings);
+    }
+
+    /**
+     * Images may shrink to the width of the page, whatever their tag looks like.
+     */
+    public function test_images_fit(): void {
+        $this->resetAfterTest();
+        [$client] = $this->setup_sources();
+        $source = (object)['repoowner' => 'example-uni', 'reponame' => 'kurs', 'licensespdx' => 'MIT'];
+        $localizer = new asset_localizer($client, $source, $client->commit, 'lessons/a.md');
+        $html = $localizer->localise(
+            '<img src="img/histogram.png" alt="a > b"><img class="wide" src="img/histogram.png" alt="">'
+                . '<img class="img-fluid" src="img/histogram.png" alt="">',
+            \context_system::instance(),
+            'local_oercourses',
+            'test',
+            0
+        );
+        $this->assertSame(3, substr_count($html, 'img-fluid'));
+        $this->assertStringContainsString('<img class="img-fluid" src="@@PLUGINFILE@@/histogram.png" alt="a > b">', $html);
+        $this->assertStringContainsString('class="wide img-fluid"', $html);
     }
 
     /**
