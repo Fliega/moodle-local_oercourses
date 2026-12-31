@@ -29,7 +29,7 @@ use local_oercourses\source\github_client;
  * file on GitHub at the same commit.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
@@ -120,7 +120,26 @@ class asset_localizer {
             },
             $html
         );
-        return $this->rewrite_links($html);
+        return $this->rewrite_links(self::fit_images($html));
+    }
+
+    /**
+     * Lets images shrink to the width of the page: a book cuts off what is wider.
+     *
+     * @param string $html HTML
+     * @return string
+     */
+    private static function fit_images(string $html): string {
+        return preg_replace_callback('/<img\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*>/i', function (array $m): string {
+            if (!preg_match('/\sclass\s*=\s*(["\'])(.*?)\1/is', $m[0], $class)) {
+                return '<img class="img-fluid"' . substr($m[0], 4);
+            }
+            if (preg_match('/(^|\s)img-fluid(\s|$)/', $class[2])) {
+                return $m[0];
+            }
+            $new = ' class=' . $class[1] . trim($class[2] . ' img-fluid') . $class[1];
+            return str_replace($class[0], $new, $m[0]);
+        }, $html);
     }
 
     /**

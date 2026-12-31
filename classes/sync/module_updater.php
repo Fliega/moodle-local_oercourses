@@ -37,7 +37,7 @@ require_once($CFG->dirroot . '/course/lib.php');
  * a hidden copy with the new version next to it, so the teacher can compare and choose.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

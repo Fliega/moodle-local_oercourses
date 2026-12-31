@@ -1,5 +1,5 @@
 @local @local_oercourses
-# Author: Fliega (https://github.com/Fliega)
+# Author: Fliega (http://fliega.com)
 Feature: Manage the OER source registry
   In order to control which open educational resources teachers can build courses from
   As an administrator

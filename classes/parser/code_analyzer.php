@@ -24,7 +24,7 @@ namespace local_oercourses\parser;
  * The analysis is deterministic: it reads import statements and a few well-known calls, it does not run anything.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

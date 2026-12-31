@@ -25,7 +25,7 @@ namespace local_oercourses\parser;
  * and images in outputs or cell attachments become data URIs that the asset localiser stores as files.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

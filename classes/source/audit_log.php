@@ -24,7 +24,7 @@ namespace local_oercourses\source;
  * Every change to a source fires an event, so the standard log is the audit trail; the plugin keeps no copy of it.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

@@ -32,7 +32,7 @@ require_once($CFG->dirroot . '/question/format/xml/format.php');
  * category of the course (Moodle 4.5) or of the course's question bank (Moodle 5.0 and later).
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

@@ -31,7 +31,7 @@ use local_oercourses\parser\markdown_renderer;
  * is marked as such and carries the attribution of the material it is based on.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

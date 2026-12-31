@@ -67,15 +67,15 @@ access to `api.github.com` and `raw.githubusercontent.com`. The builder is behin
 ## Quality
 
 <details>
-<summary>287 unit tests, and courses of up to 60 files built from the real sources. Licences were not checked by a lawyer.</summary>
+<summary>288 unit tests, and courses of up to 60 files built from the real sources. Licences were not checked by a lawyer.</summary>
 
 <br>
 
-| What | How much (version 1.0.0) |
+| What | How much (version 1.0.1; the rows marked * were measured with 1.0.0) |
 |---|---|
-| Unit tests | 287 tests with 2,319 checks, Moodle 5.3 (PostgreSQL, MariaDB) and 4.5 (PostgreSQL) |
-| Browser tests | 11 scenarios, Chrome and Firefox on Moodle 5.3, Chrome on 4.5, with accessibility checks |
-| Real sources | 878 files indexed; courses of 40 and 60 files; one course of 37 files from eight repositories; one whole repository with 1,300 chapters and 455 images |
+| Unit tests | 288 tests with 2,330 checks, Moodle 5.3 (PostgreSQL, MariaDB) and 4.5 (PostgreSQL) |
+| Browser tests | 11 scenarios in Firefox on Moodle 5.3, with accessibility checks; in Chrome with version 1.0.0 |
+| Real sources * | 878 files indexed; courses of 40 and 60 files; one course of 37 files from eight repositories; one whole repository with 1,300 chapters and 455 images |
 | Outages (0.4.6) | GitHub refusing, hanging, slow, and answering with an error |
 | AI drafts (0.4.6) | a 7B model on a laptop; also switched off, hanging, and giving invalid or malicious text |
 | Rights (0.4.6) | every page as visitor, student, teacher, tutor, course creator, manager and administrator |

@@ -36,7 +36,7 @@ require_once($CFG->libdir . '/completionlib.php');
  * Creates a Book activity from a parsed document, one chapter per heading, with localised images and attribution.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

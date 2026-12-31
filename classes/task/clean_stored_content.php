@@ -27,7 +27,7 @@ use local_oercourses\builder\book_builder;
  * It can run again after an interruption: content that is clean already stays as it is.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */

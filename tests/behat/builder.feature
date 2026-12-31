@@ -1,5 +1,5 @@
 @local @local_oercourses
-# Author: Fliega (https://github.com/Fliega)
+# Author: Fliega (http://fliega.com)
 Feature: Build a course from OER modules and keep it up to date
   In order to offer courses built from open educational resources
   As a teacher

@@ -29,7 +29,7 @@ use local_oercourses\source\registry;
  * Each source runs in its own ad hoc task, so one slow or failing repository does not hold up the others.
  *
  * @package    local_oercourses
- * @copyright  2026 Fliega {@link https://github.com/Fliega}
+ * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
