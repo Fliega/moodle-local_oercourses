@@ -8,7 +8,9 @@ has the overview.
 - The licence of each source is read through the GitHub API. If GitHub reports none, the plugin uses the licence text
   and `CITATION.cff`.
 - NoDerivatives licences are blocked, because building a course is an adaptation.
-- NonCommercial, missing and unrecognised licences need a decision by an administrator.
+- NonCommercial licences need a decision by an administrator.
+- Sources without a licence, or with one that is not recognised, cannot be approved. Nobody has allowed their use. A licence
+  with the "Commons Clause" counts as not recognised.
 - Public domain dedications and permissive, ShareAlike and copyleft licences are approved.
 - Licences are checked again every week.
 - For courses with several sources, the resulting licence is determined before the build. For example, CC BY and CC

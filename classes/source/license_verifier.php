@@ -65,9 +65,13 @@ class license_verifier {
         $license = $this->client->fetch_license($source->repoowner, $source->reponame, $source->branch);
         if ($license['found']) {
             $spdx = $license['spdx'];
-            if ($spdx !== null && license_gatekeeper::family($spdx) !== license_gatekeeper::FAMILY_UNKNOWN) {
+            $detected = $license['text'] !== null ? license_gatekeeper::detect_from_text($license['text']) : null;
+            if ($detected === license_gatekeeper::COMMONS_CLAUSE) {
+                // GitHub may still name the licence the clause was added to.
+                $result = ['spdx' => $detected, 'origin' => 'text'];
+            } else if ($spdx !== null && license_gatekeeper::family($spdx) !== license_gatekeeper::FAMILY_UNKNOWN) {
                 $result = ['spdx' => $spdx, 'origin' => 'api'];
-            } else if ($license['text'] !== null && ($detected = license_gatekeeper::detect_from_text($license['text']))) {
+            } else if ($detected !== null) {
                 $result = ['spdx' => $detected, 'origin' => 'text'];
             } else if ($spdx !== null) {
                 $result = ['spdx' => $spdx, 'origin' => 'api'];
@@ -146,7 +150,7 @@ class license_verifier {
         $sameaslast = license_gatekeeper::normalise($found['spdx']) === license_gatekeeper::normalise($source->licensespdx);
         if (
             $source->licensesource === registry::ORIGIN_ADMIN && $sameaslast &&
-                $decision['status'] === license_gatekeeper::STATUS_REVIEW
+                license_gatekeeper::can_be_approved($found['spdx'])
         ) {
             $decision = ['status' => license_gatekeeper::STATUS_APPROVED, 'reason' => $source->licensereason];
             $origin = registry::ORIGIN_ADMIN;

@@ -149,6 +149,10 @@ final class license_gatekeeper_test extends \basic_testcase {
             'gpl3' => ["GNU GENERAL PUBLIC LICENSE\n Version 3, 29 June 2007", 'GPL-3.0-only'],
             'bsd3' => ['Redistribution and use in source and binary forms ... Neither the name of', 'BSD-3-Clause'],
             'unlicense' => ['This is free and unencumbered software released into the public domain.', 'Unlicense'],
+            'commons clause above mit' => [
+                "\"Commons  Clause\" License Condition v1.0\n\nMIT License\n\nPermission is hereby granted, free of charge, to any",
+                license_gatekeeper::COMMONS_CLAUSE,
+            ],
             'all rights reserved' => ['Copyright 2026. All rights reserved.', null],
         ];
     }

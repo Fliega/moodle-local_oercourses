@@ -10,6 +10,7 @@ Feature: Manage the OER source registry
       | name                     | repourl                                   | branch | licensespdx  |
       | Grundlagen der Statistik | https://github.com/example-uni/statistik  | main   | CC-BY-NC-4.0 |
       | Advanced Networking      | https://github.com/example-uni/networking | main   | CC-BY-ND-4.0 |
+      | Physik im Alltag         | https://github.com/example-uni/physik     | main   | NOASSERTION  |
 
   Scenario: The registry lists the curated catalogue and the licence status of each source
     Given I log in as "admin"
@@ -47,6 +48,14 @@ Feature: Manage the OER source registry
     And I press "Continue"
     And I should see "The source \"Advanced Networking\" was deleted."
     And "Advanced Networking" "table_row" should not exist
+
+  Scenario: A source without a recognised licence cannot be approved
+    Given I log in as "admin"
+    When I navigate to "Plugins > Local plugins > OER course generator > OER source registry" in site administration
+    Then I should see "Needs review" in the "Physik im Alltag" "table_row"
+    And I should see "A source without a recognised licence cannot be approved."
+    And "Approve licence after review" "link" should exist in the "Grundlagen der Statistik" "table_row"
+    And "Approve licence after review" "link" should not exist in the "Physik im Alltag" "table_row"
 
   Scenario: Change the governance policy and read a source's audit log
     Given I log in as "admin"

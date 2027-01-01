@@ -56,6 +56,22 @@ final class sources_test extends \advanced_testcase {
     }
 
     /**
+     * A source without a licence has no action to approve it.
+     */
+    public function test_no_approval_without_license(): void {
+        global $DB, $PAGE;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $PAGE->set_url('/local/oercourses/sources.php');
+        $source = $this->getDataGenerator()->get_plugin_generator('local_oercourses')->create_source(['name' => 'Ohne Lizenz']);
+        $DB->update_record('local_oercourses_sources', (object)['id' => $source->id, 'licensestatus' => 'review',
+            'licensereason' => 'unlicensed']);
+        $html = system_report_factory::create(sources::class, \context_system::instance())->output();
+        $this->assertStringContainsString('Ohne Lizenz', $html);
+        $this->assertStringNotContainsString('action=approve', $html);
+    }
+
+    /**
      * Users without the capability cannot view the report.
      */
     public function test_access(): void {

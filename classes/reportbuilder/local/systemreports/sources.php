@@ -45,7 +45,7 @@ class sources extends system_report {
 
         $this->set_main_table('local_oercourses_sources', $alias);
         $this->add_entity($entity);
-        $this->add_base_fields("{$alias}.id, {$alias}.enabled, {$alias}.licensestatus");
+        $this->add_base_fields("{$alias}.id, {$alias}.enabled, {$alias}.licensestatus, {$alias}.licensespdx");
 
         $this->add_columns_from_entities([
             'source:name',
@@ -121,7 +121,8 @@ class sources extends system_report {
             [],
             false,
             new lang_string('approvelicense', 'local_oercourses')
-        ))->add_callback(static fn(stdClass $row): bool => $row->licensestatus === license_gatekeeper::STATUS_REVIEW));
+        ))->add_callback(static fn(stdClass $row): bool => $row->licensestatus === license_gatekeeper::STATUS_REVIEW &&
+            license_gatekeeper::can_be_approved($row->licensespdx)));
 
         $this->add_action((new action(
             $url('disable'),

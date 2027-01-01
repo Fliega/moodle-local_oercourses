@@ -13,7 +13,8 @@ second. You search, pick files and arrange them; cron makes the course and keeps
 | The repository says | Then |
 |---|---|
 | CC BY, CC BY-SA, CC0, MIT, Apache, GPL | it can be used |
-| NonCommercial, or no licence that can be recognised | an administrator decides |
+| NonCommercial | an administrator decides |
+| No licence, or one that is not recognised | it waits until its authors add one |
 | NoDerivatives | it is blocked |
 | Licences that cannot be mixed, such as GPL with CC BY-SA | no course is built from the two together |
 
@@ -67,14 +68,14 @@ access to `api.github.com` and `raw.githubusercontent.com`. The builder is behin
 ## Quality
 
 <details>
-<summary>342 unit tests, and courses of up to 60 files built from the real sources. Licences were not checked by a lawyer.</summary>
+<summary>349 unit tests, and courses of up to 60 files built from the real sources. Licences were not checked by a lawyer.</summary>
 
 <br>
 
-| What | How much (version 1.0.2; the rows marked * were measured with 1.0.0) |
+| What | How much (version 1.0.3; the rows marked * were measured with 1.0.0) |
 |---|---|
-| Unit tests | 342 tests with 2,448 checks, Moodle 4.5 and 5.3, each on PostgreSQL and MariaDB |
-| Browser tests | 22 scenarios with 331 steps in Chrome on Moodle 4.5 and 5.3, with accessibility checks; in Firefox with version 1.0.1 |
+| Unit tests | 349 tests with 2,480 checks, Moodle 4.5 and 5.3, each on PostgreSQL and MariaDB |
+| Browser tests | 23 scenarios with 338 steps in Chrome on Moodle 4.5 and 5.3, with accessibility checks; in Firefox with version 1.0.1 |
 | JavaScript | 12 tests of the scripts of the page with Node |
 | Real sources * | 878 files indexed; courses of 40 and 60 files; one course of 37 files from eight repositories; one whole repository with 1,300 chapters and 455 images |
 | Outages (0.4.6) | GitHub refusing, hanging, slow, and answering with an error |

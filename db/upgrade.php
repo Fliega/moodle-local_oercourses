@@ -128,5 +128,11 @@ function xmldb_local_oercourses_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026122600, 'local', 'oercourses');
     }
 
+    if ($oldversion < 2027010101) {
+        // Sources without a recognised licence could be approved. They go back to review, and no more content is taken from them.
+        local_oercourses_withdraw_approvals();
+        upgrade_plugin_savepoint(true, 2027010101, 'local', 'oercourses');
+    }
+
     return true;
 }

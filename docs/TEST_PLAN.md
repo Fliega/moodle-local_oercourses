@@ -44,7 +44,7 @@ CC BY-NC 4.0, CC BY-ND 4.0, "All rights reserved", none. One more is private.
 |---|---|---|
 | Unit tests | `vendor/bin/phpunit --testsuite local_oercourses_testsuite` | no failures |
 | One test | `vendor/bin/phpunit --filter test_interrupted_update local/oercourses/tests/sync/upstream_test.php` | OK |
-| Browser tests | `php admin/tool/behat/cli/run.php --tags=@local_oercourses` | 22 scenarios passed |
+| Browser tests | `php admin/tool/behat/cli/run.php --tags=@local_oercourses` | 23 scenarios passed |
 | JavaScript tests | `node --test 'tests/js/*.test.mjs'` in the folder of the plugin, Node 22.15 or newer | no failure |
 | Code | `moodle-plugin-ci phpcs --max-warnings 0`, also `phplint`, `phpmd`, `phpdoc`, `validate`, `savepoints`, `mustache`, `grunt` | no error, no warning |
 
@@ -71,7 +71,13 @@ No automatic test uses the network.
 
 - [ ] TP-20 *Scan repository* with the address of your MIT repository: name, description and licence are found. Save. The source is
   approved and indexed with the next tasks. Auto: `registry.feature`.
-- [ ] TP-21 The same with the NC and the unlicensed repository: "Needs review". *Approve licence after review* offers them in the builder.
+- [ ] TP-21 The same with the NC repository: "Needs review". *Approve licence after review* offers it in the builder.
+- [ ] TP-116 The same with the unlicensed repository: "Needs review", without *Approve licence after review*. The scan says that the
+  authors have to add a licence. Open the approval address of the NC source with the id of this one: refused with a reason.
+  Auto: `registry.feature`, `registry_test`.
+- [ ] TP-117 A repository with "Commons Clause" above the MIT text is not recognised. Auto: `license_verifier_test`.
+- [ ] TP-118 Approve the unlicensed repository with 1.0.2, then update: it waits for review again and the builder no longer offers
+  it. The NC repository stays approved. Auto: `install_test`.
 - [ ] TP-22 The ND repository is blocked and cannot be approved.
 - [ ] TP-23 `https://gitlab.com/a/b`, `https://github.com.example.org/a/b`, `javascript:alert(1)`: "Enter a GitHub repository URL".
 - [ ] TP-24 Change the branch of a source to one that does not exist. The index says that there is no such branch, and the

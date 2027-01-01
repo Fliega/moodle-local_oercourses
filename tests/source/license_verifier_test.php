@@ -239,4 +239,60 @@ final class license_verifier_test extends \advanced_testcase {
         $this->assertSame(1, $guard(null, 0, 101));
         $this->assertSame(1, $guard(null, 101, 0));
     }
+
+    /**
+     * An approval from an earlier version does not survive the next check when there is no licence.
+     */
+    public function test_approval_without_license_ends(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $source = $this->getDataGenerator()->get_plugin_generator('local_oercourses')->create_source();
+        $DB->update_record(registry::TABLE, (object)['id' => $source->id, 'licensespdx' => null, 'licensestatus' => 'approved',
+            'licensesource' => registry::ORIGIN_ADMIN, 'licensereason' => 'unlicensed']);
+        $this->mock(['message' => 'Not Found'], ['message' => 'Not Found']);
+        $result = (new license_verifier())->verify($source->id, false);
+        $this->assertSame('review', $result->licensestatus);
+        $this->assertNotSame(registry::ORIGIN_ADMIN, $result->licensesource);
+    }
+
+    /**
+     * The Commons Clause forbids selling, also when GitHub names only the licence it was added to.
+     */
+    public function test_commons_clause(): void {
+        $this->resetAfterTest();
+        $text = "\"Commons Clause\" License Condition v1.0\n\nThe Software is provided to you by the Licensor under the " .
+            "License, as defined below ...\n\nMIT License\n\nPermission is hereby granted, free of charge, to any person";
+        foreach (['MIT', 'NOASSERTION'] as $spdx) {
+            $source = $this->getDataGenerator()->get_plugin_generator('local_oercourses')->create_source();
+            $this->mock($this->license_response($spdx, $text));
+            $result = (new license_verifier())->verify($source->id, false);
+            $this->assertSame(license_gatekeeper::COMMONS_CLAUSE, $result->licensespdx);
+            $this->assertSame('review', $result->licensestatus);
+            $this->assertSame('unrecognised', $result->licensereason);
+        }
+    }
+
+    /**
+     * The result of a scan offers a decision by an administrator only where one is possible.
+     */
+    public function test_scan_result_texts(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $output = $PAGE->get_renderer('core');
+        foreach (['CC-BY-NC-4.0' => 'scanreview', 'NOASSERTION' => 'scannolicense'] as $spdx => $expected) {
+            $this->mock(
+                ['name' => 'ml-kurs', 'description' => '', 'default_branch' => 'main', 'archived' => false],
+                $this->license_response($spdx, 'All rights reserved.')
+            );
+            $scan = (new license_verifier())->scan('https://github.com/lena-mueller/' . strtolower($spdx));
+            $html = $output->render_from_template(
+                'local_oercourses/license_scan',
+                (new \local_oercourses\output\license_scan($scan))->export_for_template($output)
+            );
+            foreach (['scanreview', 'scannolicense'] as $key) {
+                $found = str_contains($html, s(get_string($key, 'local_oercourses')));
+                $this->assertSame($key === $expected, $found, "$spdx $key");
+            }
+        }
+    }
 }

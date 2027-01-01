@@ -83,7 +83,9 @@ class license_scan implements \renderable, \templatable {
             'known' => (bool)$scan['permissions']['known'],
             'permissions' => $permissions,
             'usable' => $scan['status'] === license_gatekeeper::STATUS_APPROVED,
-            'review' => $scan['status'] === license_gatekeeper::STATUS_REVIEW,
+            'review' => license_gatekeeper::can_be_approved($scan['spdx']),
+            'nolicense' => $scan['status'] === license_gatekeeper::STATUS_REVIEW &&
+                !license_gatekeeper::can_be_approved($scan['spdx']),
             'blocked' => $scan['status'] === license_gatekeeper::STATUS_BLOCKED,
         ];
     }

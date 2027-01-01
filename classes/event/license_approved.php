@@ -19,7 +19,7 @@ namespace local_oercourses\event;
 /**
  * Event fired when an administrator approves a licence that was flagged for review.
  *
- * Other data: spdx (the approved identifier, may be empty for unlicensed sources) and automatic.
+ * Other data: spdx (the approved identifier) and automatic.
  *
  * @package    local_oercourses
  * @copyright  2026 Fliega {@link http://fliega.com}
