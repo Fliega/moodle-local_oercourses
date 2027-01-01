@@ -334,7 +334,7 @@ final class registry {
      *
      * @param int $id Source id
      * @return \stdClass Updated record
-     * @throws \moodle_exception When the source is not waiting for review
+     * @throws \moodle_exception When the source is not waiting for review, or has no recognised licence
      */
     public static function approve_license(int $id): \stdClass {
         global $DB;
@@ -342,6 +342,9 @@ final class registry {
         $current = self::get($id);
         if ($current->licensestatus !== license_gatekeeper::STATUS_REVIEW) {
             throw new \moodle_exception('errornotinreview', 'local_oercourses');
+        }
+        if (!license_gatekeeper::can_be_approved($current->licensespdx)) {
+            throw new \moodle_exception('errornolicense', 'local_oercourses');
         }
         $DB->update_record(self::TABLE, (object)[
             'id' => $id,

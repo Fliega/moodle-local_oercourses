@@ -66,6 +66,9 @@ final class license_gatekeeper {
         'UPL-1.0', 'ODC-BY-1.0', 'CDLA-PERMISSIVE-2.0',
     ];
 
+    /** @var string Identifier for licences restricted by the Commons Clause, which has none of its own. */
+    public const COMMONS_CLAUSE = 'LicenseRef-Commons-Clause';
+
     /** @var string Pattern for copyleft code licences. */
     private const COPYLEFT_PATTERN = '/^(A|L)?GPL-[23]\.0(-ONLY|-OR-LATER)?$|^LGPL-2\.1(-ONLY|-OR-LATER)?$|^MPL-2\.0$|^EPL-2\.0$/';
 
@@ -116,8 +119,9 @@ final class license_gatekeeper {
     /**
      * Decides whether a single source licence can be used.
      *
-     * NoDerivatives sources are blocked because building a course is an adaptation. NonCommercial and
-     * unrecognised licences need an administrator, who knows whether the site is used commercially.
+     * NoDerivatives sources are blocked because building a course is an adaptation. NonCommercial licences need an
+     * administrator, who knows whether the site is used commercially. Sources without a recognised licence wait until their
+     * authors add one, see can_be_approved().
      *
      * @param string|null $spdx SPDX identifier
      * @return array{status: string, family: string, reason: string}
@@ -142,6 +146,20 @@ final class license_gatekeeper {
             default:
                 return ['status' => self::STATUS_APPROVED, 'family' => $family, 'reason' => 'permissive'];
         }
+    }
+
+    /**
+     * Whether an administrator may approve a licence after review.
+     *
+     * Only the question of commercial use can be answered by an administrator. Without a licence, or with one that is not
+     * recognised, the authors have not allowed any use, and nobody here can do it for them.
+     *
+     * @param string|null $spdx SPDX identifier
+     * @return bool
+     */
+    public static function can_be_approved(?string $spdx): bool {
+        $decision = self::classify($spdx);
+        return $decision['status'] === self::STATUS_REVIEW && $decision['family'] !== self::FAMILY_UNKNOWN;
     }
 
     /**
@@ -279,6 +297,10 @@ final class license_gatekeeper {
     public static function detect_from_text(string $text): ?string {
         // Older licence files are not always UTF-8, for example with a name such as "Müller" in the copyright line.
         $text = preg_replace('/\s+/u', ' ', fix_utf8($text));
+        if (stripos($text, 'Commons Clause') !== false) {
+            // The clause takes the right to sell out of the licence it stands with, so the rest of the text no longer counts.
+            return self::COMMONS_CLAUSE;
+        }
         $head = substr($text, 0, 4000);
 
         $ccpatterns = [

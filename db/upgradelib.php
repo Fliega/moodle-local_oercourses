@@ -120,3 +120,30 @@ function local_oercourses_close_lost_requests(): void {
     $DB->set_field_select('local_oercourses_jobs', 'message', $message, $select, $params);
     $DB->set_field_select('local_oercourses_jobs', 'status', 'failed', $select, $params);
 }
+
+/**
+ * Withdraws the approval of sources without a recognised licence. Courses built from them are not touched.
+ *
+ * @return int Number of sources
+ */
+function local_oercourses_withdraw_approvals(): int {
+    global $DB;
+
+    $count = 0;
+    $sources = $DB->get_records('local_oercourses_sources', ['licensestatus' => 'approved'], 'id', 'id, licensespdx');
+    foreach ($sources as $source) {
+        $decision = \local_oercourses\source\license_gatekeeper::classify($source->licensespdx);
+        if ($decision['family'] !== \local_oercourses\source\license_gatekeeper::FAMILY_UNKNOWN) {
+            continue;
+        }
+        $DB->update_record('local_oercourses_sources', (object)[
+            'id' => $source->id,
+            'licensestatus' => $decision['status'],
+            'licensereason' => $decision['reason'],
+            'licensesource' => null,
+            'timemodified' => time(),
+        ]);
+        $count++;
+    }
+    return $count;
+}

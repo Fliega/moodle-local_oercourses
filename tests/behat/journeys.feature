@@ -154,6 +154,7 @@ Feature: Work with open material over a longer time and in several roles
     And the page "edit.php" of the OER course generator is refused
     And the page "history.php?id=1" of the OER course generator is refused
     And the page "import.php?categoryid=1" of the OER course generator is refused
+    And the page "job.php" of the OER course generator is refused
 
     Examples:
       | user  |

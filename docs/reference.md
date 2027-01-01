@@ -7,8 +7,8 @@
 - Source registry with search, filters, download and an audit log for each source
 - Catalogue of twelve openly licensed AI and STEM repositories, added on installation; the plugin contains only
   references, no third-party content
-- Automatic licence check: NoDerivatives licences are blocked, NonCommercial and unknown licences need a decision by an
-  administrator
+- Automatic licence check: NoDerivatives licences are blocked, NonCommercial licences need a decision by an administrator,
+  sources without a recognised licence wait until their authors add one
 - Resulting licence for courses with several sources; combinations that cannot be mixed are refused
 - Licence scan before a repository is added, and weekly checks afterwards
 - Optional use of custom repositories by teachers, with the same licence check and a logged notice of legal
@@ -41,7 +41,7 @@
 | Moodle | 4.5 LTS to 5.3 LTS |
 | PHP | 8.1 or later, as required by the Moodle release |
 | Databases | PostgreSQL and MariaDB (tested) |
-| Release | 1.0.2 |
+| Release | 1.0.3 |
 | Dependencies | None. Optional: H5P Dialog Cards, an AI provider |
 
 The server needs outbound HTTPS access to `api.github.com` and `raw.githubusercontent.com`, and Moodle cron must be

@@ -25,6 +25,7 @@ require_once(__DIR__ . '/../db/upgradelib.php');
 
 #[CoversFunction('local_oercourses_reconcile_schema')]
 #[CoversFunction('local_oercourses_legacy_table_name')]
+#[CoversFunction('local_oercourses_withdraw_approvals')]
 /**
  * Tests for the installed schema and the schema reconciliation of the first upgrade step.
  *
@@ -34,6 +35,7 @@ require_once(__DIR__ . '/../db/upgradelib.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     ::local_oercourses_reconcile_schema
  * @covers     ::local_oercourses_legacy_table_name
+ * @covers     ::local_oercourses_withdraw_approvals
  */
 final class install_test extends \advanced_testcase {
     /**
@@ -119,5 +121,26 @@ final class install_test extends \advanced_testcase {
             $statuses = array_map(fn($id) => $DB->get_field('local_oercourses_jobs', 'status', ['id' => $id]), $ids);
             $this->assertSame(['failed', 'failed', 'queued', 'completed'], $statuses);
         }
+    }
+
+    /**
+     * The upgrade withdraws approvals of sources without a recognised licence and keeps all others, also when it runs twice.
+     */
+    public function test_withdraw_approvals(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_oercourses');
+        $ids = [];
+        foreach ([null, 'NOASSERTION', 'CC-BY-NC-4.0', 'MIT'] as $spdx) {
+            $ids[] = $id = (int)$generator->create_source()->id;
+            $DB->update_record('local_oercourses_sources', (object)['id' => $id, 'licensespdx' => $spdx,
+                'licensestatus' => 'approved', 'licensesource' => 'admin']);
+        }
+        foreach ([2, 0] as $expected) {
+            $this->assertSame($expected, local_oercourses_withdraw_approvals());
+            $statuses = array_map(fn($id) => $DB->get_field('local_oercourses_sources', 'licensestatus', ['id' => $id]), $ids);
+            $this->assertSame(['review', 'review', 'approved', 'approved'], $statuses);
+        }
+        $this->assertSame('unlicensed', $DB->get_field('local_oercourses_sources', 'licensereason', ['id' => $ids[0]]));
     }
 }

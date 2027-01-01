@@ -91,7 +91,11 @@ if ($action !== '') {
             break;
 
         case 'approve':
-            registry::approve_license($id);
+            try {
+                registry::approve_license($id);
+            } catch (moodle_exception $e) {
+                redirect($baseurl, $e->getMessage(), null, notification::NOTIFY_ERROR);
+            }
             redirect(
                 $baseurl,
                 get_string('licenseapproved', 'local_oercourses', $name),

@@ -17,9 +17,10 @@
 {{!
     @template local_oercourses/license_scan
 
-    Result of a repository scan before it is added to the registry.
+    @copyright 2026 Fliega (http://fliega.com)
+    @license https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 
-    Author: Fliega (http://fliega.com)
+    Result of a repository scan before it is added to the registry.
 
     Context variables required for this template:
     * repository - owner/name
@@ -32,7 +33,7 @@
     * statuslabel, colour, reason - Decision
     * known - Whether the licence is recognised
     * permissions - List of label, value and good
-    * usable, review, blocked - Outcome flags
+    * usable, review, nolicense, blocked - Outcome flags
 
     Example context (json):
     {
@@ -42,7 +43,7 @@
         "reason": "Attribution required.", "known": true,
         "permissions": [{"label": "Derivative works", "value": "Allowed", "good": true},
                         {"label": "Commercial use", "value": "Allowed", "good": true}],
-        "usable": true, "review": false, "blocked": false
+        "usable": true, "review": false, "nolicense": false, "blocked": false
     }
 }}
 <section class="card mb-4 local-oercourses-scan border-{{colour}}" aria-labelledby="local-oercourses-scanresult-heading">
@@ -71,6 +72,7 @@
         {{/known}}
         {{^known}}<p class="small">{{#str}} permissionunknown, local_oercourses {{/str}}</p>{{/known}}
         {{#review}}<p class="mb-0 text-body-secondary fw-bold">{{#str}} scanreview, local_oercourses {{/str}}</p>{{/review}}
+        {{#nolicense}}<p class="mb-0 text-body-secondary fw-bold">{{#str}} scannolicense, local_oercourses {{/str}}</p>{{/nolicense}}
         {{#usable}}<p class="mb-0 text-success fw-bold">{{#str}} scanusable, local_oercourses {{/str}}</p>{{/usable}}
         {{#blocked}}<p class="mb-0 text-danger fw-bold">{{#str}} scanblocked, local_oercourses {{/str}}</p>{{/blocked}}
     </div>

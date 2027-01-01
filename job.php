@@ -48,6 +48,10 @@ if ($id) {
         $PAGE->set_periodic_refresh_delay(5);
     }
 } else {
+    if (!job_manager::can_view_list()) {
+        $context = context_system::instance();
+        throw new required_capability_exception($context, 'local/oercourses:generatecourses', 'nopermissions', '');
+    }
     $PAGE->set_context(context_user::instance($USER->id));
     $title = get_string('myjobs', 'local_oercourses');
 }

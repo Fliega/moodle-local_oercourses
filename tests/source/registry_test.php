@@ -229,6 +229,31 @@ final class registry_test extends \advanced_testcase {
     }
 
     /**
+     * Nobody can approve a source whose authors have not given a licence, or one that is not recognised.
+     */
+    public function test_approve_without_license(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_oercourses');
+        foreach ([null, '', 'NOASSERTION', 'LicenseRef-Proprietary'] as $spdx) {
+            $source = $generator->create_source();
+            $DB->update_record(registry::TABLE, (object)['id' => $source->id, 'licensespdx' => $spdx,
+                'licensestatus' => 'review']);
+            $sink = $this->redirectEvents();
+            try {
+                registry::approve_license($source->id);
+                $this->fail('Approved: ' . var_export($spdx, true));
+            } catch (\moodle_exception $e) {
+                $this->assertSame('errornolicense', $e->errorcode);
+            }
+            $this->assertCount(0, $sink->get_events());
+            $sink->close();
+            $this->assertSame('review', $DB->get_field(registry::TABLE, 'licensestatus', ['id' => $source->id]));
+        }
+    }
+
+    /**
      * Deleting a source removes its index and mappings and fires an event with a snapshot.
      */
     public function test_delete(): void {
