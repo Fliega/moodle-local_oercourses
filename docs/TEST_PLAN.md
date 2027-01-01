@@ -197,6 +197,9 @@ No automatic test uses the network.
   limit of GitHub as such. Auto: `outage_test`.
 - [ ] TP-112 Put a server with a certificate of its own between Moodle and GitHub: the request is refused, and no token is
   sent.
+- [ ] TP-119 Open `job.php` without a number. The student, a guest and a teacher without the role of course creator are refused. A
+  course creator without a request reads "You have not requested any courses yet." Take the role of a course creator with
+  requests away: their list is still there. Auto: `job_manager_test`, `journeys.feature`.
 - [ ] TP-113 The list of files answers 200 with `{"message":"Server Error"}`: the search is unchanged and nobody is notified.
   Auto: `github_client_test`.
 - [ ] TP-114 GitHub answers 429 while a course is built: it is built at a later run. Auto: `github_client_test`.

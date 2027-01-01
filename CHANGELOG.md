@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- *My course requests* tells people who may not build courses that they have no permission. They saw an empty list before. Nothing
+  of others was shown. People who have lost the right still find their earlier requests.
+- Templates name the copyright and the licence.
 - A source without a licence, or with one that is not recognised, could be approved and was offered to teachers, although no
   course could be built from it. Only NonCommercial licences can be approved now. The registry says what to do instead. The
   update puts such sources back to *Needs review*; courses are not changed.

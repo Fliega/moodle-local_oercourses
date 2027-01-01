@@ -259,4 +259,18 @@ class job_manager {
         return (int)$job->userid === (int)$USER->id
             || has_capability('local/oercourses:managesources', \context_system::instance());
     }
+
+    /**
+     * Whether the current user has a list of requests: people who may build courses in a category, and those who did so before.
+     *
+     * @return bool
+     */
+    public static function can_view_list(): bool {
+        global $DB, $USER;
+        if (!isloggedin() || isguestuser()) {
+            return false;
+        }
+        return \core_course_category::make_categories_list('local/oercourses:generatecourses')
+            || $DB->record_exists(self::TABLE, ['userid' => $USER->id]);
+    }
 }
