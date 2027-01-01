@@ -61,4 +61,28 @@ final class cart_test extends \advanced_testcase {
         cart::clear();
         $this->assertSame([], cart::item_ids());
     }
+
+    /**
+     * Names of sections keep what people type: comparisons, "&" and other scripts. Tags are taken out.
+     */
+    public function test_section_names(): void {
+        $this->resetAfterTest();
+        cart::clear();
+        cart::add(1);
+        $cases = [
+            'Reject if p<0.05' => 'Reject if p< 0.05',
+            'A & B' => 'A & B',
+            'n < 30' => 'n < 30',
+            'Übung 你好' => 'Übung 你好',
+            '<b>Ann</b> & <img src=x onerror=alert(1)>' => 'Ann &',
+            str_repeat('ü', 300) => str_repeat('ü', 255),
+        ];
+        foreach ($cases as $typed => $expected) {
+            cart::rename_sections([0 => $typed]);
+            $this->assertSame($expected, cart::get()['sections'][0]['title']);
+        }
+        // A list in place of a name, and a section that does not exist.
+        cart::rename_sections([7 => 'Nowhere']);
+        $this->assertCount(1, cart::get()['sections']);
+    }
 }

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.0.2 (2027-01-01)
+
+### Security
+
+- The certificate of GitHub is checked for every request, and a redirect is only followed to GitHub itself.
+- A small notebook that names one image many thousand times is refused. Before, it used up the memory of the server.
+- A notebook with a solution marker of nbgrader but no end marker gave the solution to the students. Now everything behind
+  the marker is left out.
+
+### Fixed
+
+- After a long break, *Edit source* and *Add a repository* lead back to the same form once people have logged in again.
+- A short failure of GitHub no longer empties the index of a source or reports all generated Books as removed upstream.
+- When GitHub limits downloads for a while, the work is done again a few minutes later.
+- Two images with the same name in different folders both appear in a Book. Update or build affected Books again.
+- Names of courses, sections and sources, subjects and searches keep the text after a sign as in "p<0.05".
+- In the course builder, adding a module keeps the names typed so far, the category and the search. *Enter* in a name saves
+  the plan.
+- Python code that never ends can be ended with *Stop*.
+- Licence files with old character encodings are recognised. Course names that are too long are reported next to the field.
+  Damaged data in a backup no longer stop the restore.
+
 ## 1.0.1 (2026-12-31)
 
 ### Fixed

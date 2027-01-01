@@ -44,7 +44,7 @@ Feature: Build a course from OER modules and keep it up to date
     And I am on course index
     When I follow "Build from OER"
     Then I should see "sources searchable, 2 modules"
-    And I should see "approved sources are not indexed yet"
+    And I should see "Approved sources that are not indexed yet"
     And I set the field "Search" to "statistics"
     And I press "Search"
     And I should see "Mittelwert und Median"
@@ -69,7 +69,7 @@ Feature: Build a course from OER modules and keep it up to date
       | GS1    | book1    | Statistik offen | kapitel/02_varianz.md | outdated | bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb |
     And I log in as "lena"
     When I am on the "GS1" "local_oercourses > Updates" page
-    Then I should see "1 generated modules have upstream changes."
+    Then I should see "Generated modules with upstream changes: 1."
     And I should see "Update available" in the "Varianz" "table_row"
     And I press "Keep as is"
     And I should see "The module was kept as it is."
@@ -96,6 +96,36 @@ Feature: Build a course from OER modules and keep it up to date
     When I am on the "book1" "book activity" page logged in as "lena"
     And I press "Run"
     Then I should see "page blocked, cookies blocked"
+
+  @javascript
+  Scenario: A student stops Python code that never ends and runs other code afterwards
+    Given the OER Python runner uses the test interpreter
+    And the following "courses" exist:
+      | fullname                 | shortname | category |
+      | Grundlagen der Statistik | GS1       | INF      |
+    And the following "users" exist:
+      | username | firstname | lastname |
+      | max      | Max       | Keller   |
+    And the following "course enrolments" exist:
+      | user | course | role    |
+      | max  | GS1    | student |
+    And the following "activities" exist:
+      | activity | name    | course | idnumber |
+      | book     | Varianz | GS1    | book1    |
+    And the following "mod_book > chapters" exist:
+      | book    | title | contentformat | content |
+      | Varianz | Code  | 1 | <div class="local-oercourses-cell local-oercourses-lang-python"><pre class="local-oercourses-code"><code>while True: pass</code></pre></div> |
+    And the following "local_oercourses > syncs" exist:
+      | course | activity | source          | filepath              |
+      | GS1    | book1    | Statistik offen | kapitel/02_varianz.md |
+    When I am on the "book1" "book activity" page logged in as "max"
+    And I should not see "Stop" in the ".local-oercourses-toolbar" "css_element"
+    And I run the Python code and stop it after two seconds
+    Then I should see "Stopped."
+    And I press "Edit"
+    And I set the field with xpath "//textarea[@aria-label='Python code']" to "import js"
+    And I press "Run"
+    And I should see "page blocked, cookies blocked"
 
   Scenario: Teachers add a repository only when the site allows it
     Given the following "permission overrides" exist:

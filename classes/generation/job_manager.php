@@ -46,6 +46,12 @@ class job_manager {
     /** @var string Stopped with an error. */
     public const STATUS_FAILED = 'failed';
 
+    /** @var int Longest full name of a course, the limit of Moodle 4.5. */
+    public const MAX_FULLNAME = 254;
+
+    /** @var int Longest short name of a course that the forms of Moodle accept. */
+    public const MAX_SHORTNAME = 100;
+
     /** @var int Most courses one user may have waiting or running at a time. */
     public const MAX_OPEN_JOBS = 5;
 
@@ -76,9 +82,13 @@ class job_manager {
         $shortname = trim((string)($course['shortname'] ?? ''));
         if ($fullname === '') {
             $errors['fullname'] = get_string('required');
+        } else if (\core_text::strlen($fullname) > self::MAX_FULLNAME) {
+            $errors['fullname'] = get_string('maximumchars', '', self::MAX_FULLNAME);
         }
         if ($shortname === '') {
             $errors['shortname'] = get_string('required');
+        } else if (\core_text::strlen($shortname) > self::MAX_SHORTNAME) {
+            $errors['shortname'] = get_string('maximumchars', '', self::MAX_SHORTNAME);
         } else if ($DB->record_exists('course', ['shortname' => $shortname])) {
             $errors['shortname'] = get_string('shortnametaken', '', s($shortname));
         }

@@ -193,7 +193,7 @@ class cart {
     public static function rename_sections(array $titles): void {
         $cart = self::get();
         foreach ($titles as $i => $title) {
-            $title = trim(\core_text::substr(clean_param($title, PARAM_TEXT), 0, 255));
+            $title = trim(\core_text::substr(\local_oercourses\helper::name((string)$title), 0, 255));
             if (isset($cart['sections'][$i]) && $title !== '') {
                 $cart['sections'][$i]['title'] = $title;
             }

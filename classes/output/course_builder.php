@@ -107,12 +107,15 @@ class course_builder implements \renderable, \templatable {
         $needsdisclaimer = (bool)get_config('local_oercourses', 'requiredisclaimer')
             && (bool)array_filter($items, fn($i) => $i->origin === \local_oercourses\source\registry::ORIGIN_CUSTOM);
 
+        // The category chosen for the course, which can be another one than that of the page.
+        $chosen = (int)($this->course['categoryid'] ?? 0);
+        $chosen = isset($this->categories[$chosen]) ? $chosen : $this->categoryid;
         $categories = [];
         foreach ($this->categories as $id => $name) {
             $categories[] = [
                 'id' => $id,
                 'name' => \local_oercourses\helper::plain($name),
-                'selected' => $id === $this->categoryid,
+                'selected' => $id === $chosen,
             ];
         }
         $difficulties = [];
@@ -148,14 +151,16 @@ class course_builder implements \renderable, \templatable {
         $lastcron = (int)get_config('tool_task', 'lastcronstart');
         $cronlate = $canindex && $missing && $lastcron < time() - HOURSECS;
 
-        $pagingbar = $output->paging_bar($search['total'], $this->page, self::PERPAGE, new \moodle_url($baseurl, array_filter([
+        $searchurl = new \moodle_url($baseurl, array_filter([
             'q' => $this->filters['q'] ?? '', 'source' => $this->filters['source'] ?? 0,
             'framework' => $this->filters['framework'] ?? '', 'difficulty' => $this->filters['difficulty'] ?? 0,
             'browser' => $this->filters['browser'] ?? 0,
-        ])));
+        ]));
+        $pagingbar = $output->paging_bar($search['total'], $this->page, self::PERPAGE, $searchurl);
 
         return [
-            'actionurl' => $baseurl->out(false),
+            // With the search, so that it is still there after a module was added.
+            'actionurl' => (new \moodle_url($searchurl, array_filter(['page' => $this->page])))->out(false),
             'searchurl' => (new \moodle_url('/local/oercourses/builder.php'))->out(false),
             'categoryid' => $this->categoryid,
             'sesskey' => sesskey(),

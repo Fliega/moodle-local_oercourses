@@ -44,7 +44,8 @@ CC BY-NC 4.0, CC BY-ND 4.0, "All rights reserved", none. One more is private.
 |---|---|---|
 | Unit tests | `vendor/bin/phpunit --testsuite local_oercourses_testsuite` | no failures |
 | One test | `vendor/bin/phpunit --filter test_interrupted_update local/oercourses/tests/sync/upstream_test.php` | OK |
-| Browser tests | `php admin/tool/behat/cli/run.php --tags=@local_oercourses` | 11 scenarios passed |
+| Browser tests | `php admin/tool/behat/cli/run.php --tags=@local_oercourses` | 22 scenarios passed |
+| JavaScript tests | `node --test 'tests/js/*.test.mjs'` in the folder of the plugin, Node 22.15 or newer | no failure |
 | Code | `moodle-plugin-ci phpcs --max-warnings 0`, also `phplint`, `phpmd`, `phpdoc`, `validate`, `savepoints`, `mustache`, `grunt` | no error, no warning |
 
 No automatic test uses the network.
@@ -79,6 +80,11 @@ No automatic test uses the network.
 - [ ] TP-26 Delete a source. Courses built from it stay. The audit log of another source shows who changed what.
 - [ ] TP-27 Turn the plugin off. A manager without site configuration sees the notice without a link to the settings, an
   administrator with it. Turn it on again: waiting requests are built.
+- [ ] TP-101 Edit a source, end the session in another tab, save and log in: back at the same source with its old name. Auto:
+  `journeys.feature`.
+- [ ] TP-102 Name a source "Is n<30 enough? A & B": list, audit log and builder show all of it. Auto: `registry_test`.
+- [ ] TP-103 Rename the repository on GitHub, then *Check licence* with the old address: it still works. Auto:
+  `github_client_test`.
 
 ## Adding a repository (course creator with the right to import)
 
@@ -94,6 +100,8 @@ No automatic test uses the network.
   `local/oercourses:usecustomrepos` away in every category, because the right in one of them is enough. The request fails and
   says that you may no longer build from your repositories. The course builder shows the same message.
   Auto: `test_lost_right_for_own_repositories`.
+- [ ] TP-104 Open *Add a repository* from the second category and do as in TP-101: the form is there again. Auto:
+  `journeys.feature`.
 
 ## Building courses (course creator)
 
@@ -132,6 +140,14 @@ No automatic test uses the network.
   JAX AI Stack, "JAX for PyTorch users": the code starts with `import jax`, without lines such as `id:` or `+++`.
   A price in another file ("$5 and $10") keeps its dollar signs.
 - [ ] TP-100 Chapter with an image wider than the page, at 1366 and 390 pixels: the whole image is visible. *Automatic: test_images_fit*
+- [ ] TP-105 Type the name of the course, choose a category and search, then add two modules: all of it stays. *Enter* in the
+  name of a section removes nothing. Auto: `journeys.feature`.
+- [ ] TP-106 Add the same module in two tabs: it is in the course once. Auto: `journeys.feature`.
+- [ ] TP-107 A chapter with `week1/plot.png` and `week2/plot.png` shows both pictures. Auto: `course_assembler_test`.
+- [ ] TP-108 Notebook with a saved picture of 3 MB: picture and text are complete. Auto: `course_assembler_test`, with 2 MB.
+- [ ] TP-109 "### BEGIN SOLUTION" without an end: the starter notebook ends there. Auto: `question_extractor_test`.
+- [ ] TP-111 Open a Python cell, run `while True: pass`, press *Stop* and run other code, in Chrome and in Firefox. Auto:
+  `builder.feature`, `runner.test.mjs`.
 
 ## Updates and copies (teacher)
 
@@ -141,6 +157,8 @@ No automatic test uses the network.
 - [ ] TP-52 Copy the course, then copy the copy. *OER updates* lists the same modules. After a change upstream, a Book nobody
   edited offers *Update*, also when it links to other lessons. Auto: `backup_restore_test`.
 - [ ] TP-53 The teacher gets one notification for each new commit, not one a day.
+- [ ] TP-110 Open *OER updates* in two tabs. *Keep as is* in the first, then *Update* in the second: a message, the Book is
+  unchanged. Auto: `journeys.feature`.
 
 ## AI enrichment
 
@@ -171,6 +189,13 @@ No automatic test uses the network.
 - [ ] TP-79 Index a repository whose newest commit changes many files, for example "Zero to Mastery PyTorch" from the catalogue.
   The index is complete, and *Check now* gives no message. A branch that does not exist is still reported as missing, and the
   limit of GitHub as such. Auto: `outage_test`.
+- [ ] TP-112 Put a server with a certificate of its own between Moodle and GitHub: the request is refused, and no token is
+  sent.
+- [ ] TP-113 The list of files answers 200 with `{"message":"Server Error"}`: the search is unchanged and nobody is notified.
+  Auto: `github_client_test`.
+- [ ] TP-114 GitHub answers 429 while a course is built: it is built at a later run. Auto: `github_client_test`.
+- [ ] TP-115 Open builder, registry, forms and updates by their address as student and as guest: refused. Auto:
+  `journeys.feature`.
 
 ## Appearance
 

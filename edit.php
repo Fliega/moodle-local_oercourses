@@ -49,7 +49,8 @@ $PAGE->set_title($title);
 $PAGE->set_heading($title);
 $PAGE->navbar->add($title);
 
-$form = new source_form($PAGE->url, ['isnew' => $source === null]);
+// As text: the form leaves the parameters of a moodle_url out, and the way back after a new login would lose them.
+$form = new source_form($PAGE->url->out(false), ['isnew' => $source === null]);
 if ($source) {
     $form->set_data($source);
 }

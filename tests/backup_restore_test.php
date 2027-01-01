@@ -182,4 +182,30 @@ final class backup_restore_test extends \advanced_testcase {
         $this->assertSame(1, $DB->count_records('course_modules', ['course' => $newcourseid]));
         $this->assertSame(0, $DB->count_records('local_oercourses_sync', ['courseid' => $newcourseid]));
     }
+
+    /**
+     * Damaged or made up data in a backup file are left out, and the course is restored.
+     */
+    public function test_restore_damaged_mappings(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $generator = $this->getDataGenerator()->get_plugin_generator('local_oercourses');
+        $source = $generator->create_source();
+        $course = $this->getDataGenerator()->create_course();
+        $rows = [
+            ['filepath' => '../../secret.md'],
+            ['filepath' => 'a.md', 'commitsha' => 'main'],
+            ['filepath' => 'b.md', 'blobsha' => '<b>x</b>', 'contenthash' => 'x', 'itemtype' => 'other'],
+        ];
+        foreach ($rows as $row) {
+            $page = $this->getDataGenerator()->create_module('page', ['course' => $course->id]);
+            $generator->create_sync($row + ['courseid' => $course->id, 'cmid' => $page->cmid, 'sourceid' => $source->id]);
+        }
+        $newcourseid = $this->backup_and_restore((int)$course->id);
+        $this->assertCount(3, get_fast_modinfo($newcourseid)->get_instances_of('page'));
+        $restored = $DB->get_record('local_oercourses_sync', ['courseid' => $newcourseid], '*', MUST_EXIST);
+        $this->assertSame(['b.md', null, null, 'book'], [$restored->filepath, $restored->blobsha, $restored->contenthash,
+            $restored->itemtype]);
+    }
 }

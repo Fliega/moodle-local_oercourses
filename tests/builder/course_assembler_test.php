@@ -698,4 +698,110 @@ final class course_assembler_test extends \advanced_testcase {
             attribution::blob_url($source, str_repeat('a', 40), 'a b/c.ipynb')
         );
     }
+
+    /**
+     * Two images of the same name in different folders are two images, each shown where it belongs.
+     */
+    public function test_images_with_the_same_name(): void {
+        $this->resetAfterTest();
+        [$client] = $this->setup_sources();
+        $png = $client->files['lessons/img/histogram.png'];
+        // The bytes after the image differ, so that the two files can be told apart.
+        $client->files['lessons/week1/plot.png'] = $png . 'one';
+        $client->files['lessons/week2/plot.png'] = $png . 'two';
+        $source = (object)['repoowner' => 'example-uni', 'reponame' => 'kurs', 'licensespdx' => 'MIT'];
+        $localizer = new asset_localizer($client, $source, $client->commit, 'lessons/a.md');
+        $context = \context_system::instance();
+        $html = $localizer->localise(
+            '<img src="week1/plot.png" alt=""><img src="week2/plot.png" alt=""><img src="week1/plot.png" alt="">',
+            $context,
+            'local_oercourses',
+            'test',
+            0
+        );
+        preg_match_all('~src="@@PLUGINFILE@@/([^"]+)"~', $html, $m);
+        $contents = array_map(fn($name) => substr(get_file_storage()->get_file(
+            $context->id,
+            'local_oercourses',
+            'test',
+            0,
+            '/',
+            rawurldecode($name)
+        )->get_content(), -3), $m[1]);
+        $this->assertSame(['one', 'two', 'one'], $contents);
+        $this->assertSame('plot.png', $m[1][0]);
+    }
+
+    /**
+     * A picture of several megabytes that is saved inside a notebook ends up in the Book, and the text around it too.
+     */
+    public function test_large_image_in_a_notebook(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$client, $category, , $ids] = $this->setup_sources();
+        $png = $client->files['lessons/img/histogram.png'] . random_bytes(2 * 1024 * 1024);
+        $client->files['lessons/02_regression.ipynb'] = json_encode(['metadata' => [], 'nbformat' => 4, 'cells' => [
+            ['cell_type' => 'markdown', 'source' => "# Lineare Regression\n\nBefore the picture."],
+            ['cell_type' => 'code', 'source' => 'plt.show()', 'outputs' => [['output_type' => 'display_data',
+                'data' => ['image/png' => base64_encode($png)]]]],
+            ['cell_type' => 'markdown', 'source' => 'After the picture.'],
+        ]]);
+        $job = job_manager::create(
+            ['sections' => [['title' => 'A', 'items' => [$ids[2]]]]],
+            ['fullname' => 'Regression', 'shortname' => 'REG', 'categoryid' => $category->id],
+            false
+        );
+        $job = (new course_assembler($client))->run((int)$job->id);
+        $this->assertSame(job_manager::STATUS_COMPLETED, $job->status, (string)$job->message);
+        $cmid = (int)$DB->get_field('local_oercourses_sync', 'cmid', ['courseid' => $job->courseid]);
+        $content = $this->book_content((int)$DB->get_field('course_modules', 'instance', ['id' => $cmid]));
+        $this->assertStringContainsString('Before the picture.', $content);
+        $this->assertStringContainsString('After the picture.', $content);
+        $this->assertStringNotContainsString('data:image', $content);
+        $contextid = \context_module::instance($cmid)->id;
+        $files = get_file_storage()->get_area_files($contextid, 'mod_book', 'chapter', false, 'id', false);
+        $this->assertSame([strlen($png)], array_values(array_map(fn($file) => (int)$file->get_filesize(), $files)));
+    }
+
+    /**
+     * The data of a person are deleted while a request waits: it ends, and no course appears for nobody.
+     */
+    public function test_deleted_person(): void {
+        global $DB;
+        $this->resetAfterTest();
+        [$client, $category, $teacher, $ids] = $this->setup_sources();
+        $job = job_manager::create(
+            ['sections' => [['title' => 'A', 'items' => [$ids[0]]]]],
+            ['fullname' => 'Statistik', 'shortname' => 'ST9', 'categoryid' => $category->id],
+            false
+        );
+        \local_oercourses\privacy\provider::delete_data_for_user(new \core_privacy\local\request\approved_contextlist(
+            $teacher,
+            'local_oercourses',
+            [\context_system::instance()->id]
+        ));
+        // Cron runs as an administrator, who has all rights.
+        $this->setAdminUser();
+        $job = (new course_assembler($client))->run((int)$job->id);
+        $this->assertSame(job_manager::STATUS_FAILED, $job->status);
+        $this->assertFalse($DB->record_exists('course', ['shortname' => 'ST9']));
+    }
+
+    /**
+     * Names that are too long are refused at the form, not by the database in the background.
+     */
+    public function test_long_names(): void {
+        $this->resetAfterTest();
+        [, $category, , $ids] = $this->setup_sources();
+        $check = fn(string $full, string $short): array => array_keys(job_manager::check(
+            ['sections' => [['title' => 'A', 'items' => [$ids[0]]]]],
+            ['fullname' => $full, 'shortname' => $short, 'categoryid' => $category->id],
+            false
+        )['errors']);
+        $this->assertSame([], $check(str_repeat('ü', job_manager::MAX_FULLNAME), str_repeat('ü', job_manager::MAX_SHORTNAME)));
+        $this->assertSame(
+            ['fullname', 'shortname'],
+            $check(str_repeat('ü', job_manager::MAX_FULLNAME + 1), str_repeat('ü', job_manager::MAX_SHORTNAME + 1))
+        );
+    }
 }

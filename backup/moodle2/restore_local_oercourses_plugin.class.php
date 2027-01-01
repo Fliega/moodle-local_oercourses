@@ -57,7 +57,10 @@ class restore_local_oercourses_plugin extends restore_local_plugin {
 
         $data = (object)$data;
         $parsed = \local_oercourses\source\registry::parse_repo_url((string)$data->repourl);
-        if ($parsed === null) {
+        // A backup file can come from anywhere. A path or commit that no request could use is not taken over.
+        $path = \local_oercourses\source\github_client::clean_path((string)$data->filepath);
+        $hash = fn($value): ?string => is_string($value) && preg_match('/^[0-9a-f]{40}$/', $value) ? $value : null;
+        if ($parsed === null || $path === null || $path !== $data->filepath || $hash($data->commitsha) === null) {
             return;
         }
         $sourceid = $DB->get_field(
@@ -79,16 +82,16 @@ class restore_local_oercourses_plugin extends restore_local_plugin {
             'filepath' => $data->filepath,
             'commitsha' => $data->commitsha,
             // Backups made before 0.2.0 lack these; the upstream watcher then treats the module as changed.
-            'blobsha' => $data->blobsha ?? null,
-            'itemtype' => $data->itemtype ?? 'book',
-            'contenthash' => $data->contenthash ?? null,
+            'blobsha' => $hash($data->blobsha ?? null),
+            'itemtype' => 'book',
+            'contenthash' => $hash($data->contenthash ?? null),
             // Upstream state is checked again for the restored course.
             'status' => 'current',
             'custommodified' => (int)($edited ?? $data->custommodified),
             'timecreated' => (int)$data->timecreated,
             'timemodified' => (int)$data->timemodified,
         ]);
-        if ($edited !== null && !$edited && ($data->itemtype ?? '') === 'book' && ($data->contenthash ?? null) !== null) {
+        if ($edited !== null && !$edited && ($data->itemtype ?? '') === 'book' && $hash($data->contenthash ?? null) !== null) {
             $this->unedited = (int)$id;
         }
     }

@@ -124,7 +124,10 @@ class source extends base {
             ->add_callback(static function (?string $name, stdClass $row): string {
                 $html = format_string((string)$name, true, ['context' => \context_system::instance()]);
                 if (!empty($row->description)) {
-                    $html .= html_writer::div(s(shorten_text($row->description, 120)), 'small text-body-secondary');
+                    // Not shorten_text(): it takes the "<" of a comparison for a tag.
+                    $text = \core_text::strlen($row->description) > 120
+                        ? \core_text::substr($row->description, 0, 117) . '...' : $row->description;
+                    $html .= html_writer::div(s($text), 'small text-body-secondary');
                 }
                 return $html;
             });

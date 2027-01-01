@@ -522,4 +522,21 @@ final class parsers_test extends \advanced_testcase {
         }
         $this->assertSame('<!-- note -->', trim(markdown_renderer::to_html('<!-- note -->')));
     }
+
+    /**
+     * A small notebook that names one attachment many thousand times is refused before it uses up the memory.
+     */
+    public function test_attachment_named_too_often(): void {
+        $cell = fn(int $times): string => json_encode(['metadata' => [], 'nbformat' => 4, 'cells' => [[
+            'cell_type' => 'markdown',
+            'source' => "# Kurs\n\n" . str_repeat('![x](attachment:a.png) ', $times),
+            'attachments' => ['a.png' => ['image/png' => str_repeat('A', 1024 * 1024)]],
+        ]]]);
+        // The limit counts per notebook, not for all together.
+        for ($i = 0; $i < 3; $i++) {
+            $this->assertSame('Kurs', (new notebook_parser())->parse($cell(4), 'a.ipynb')->title);
+        }
+        $this->expectException(\moodle_exception::class);
+        (new notebook_parser())->parse($cell(20000), 'a.ipynb');
+    }
 }

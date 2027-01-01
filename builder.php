@@ -62,7 +62,8 @@ if (!helper::is_enabled()) {
 }
 
 $filters = [
-    'q' => optional_param('q', '', PARAM_TEXT),
+    // Raw, because PARAM_TEXT cuts "p<0.05" off. It is only compared and shown escaped.
+    'q' => core_text::substr(optional_param('q', '', PARAM_RAW_TRIMMED), 0, 255),
     'source' => optional_param('source', 0, PARAM_INT),
     'framework' => optional_param('framework', '', PARAM_TEXT),
     'difficulty' => optional_param('difficulty', 0, PARAM_INT),
@@ -71,8 +72,8 @@ $filters = [
 $page = optional_param('page', 0, PARAM_INT);
 $op = optional_param('op', '', PARAM_ALPHANUMEXT);
 $course = [
-    'fullname' => trim(optional_param('fullname', '', PARAM_TEXT)),
-    'shortname' => trim(optional_param('shortname', '', PARAM_TEXT)),
+    'fullname' => helper::name(optional_param('fullname', '', PARAM_RAW)),
+    'shortname' => helper::name(optional_param('shortname', '', PARAM_RAW)),
     'categoryid' => optional_param('targetcategory', $categoryid, PARAM_INT),
 ];
 $check = [];
@@ -82,7 +83,7 @@ cart::prune(array_keys(catalogue::get_usable(cart::item_ids())));
 
 if ($op !== '') {
     require_sesskey();
-    $titles = optional_param_array('sectiontitle', [], PARAM_TEXT);
+    $titles = optional_param_array('sectiontitle', [], PARAM_RAW);
     if ($titles) {
         cart::rename_sections($titles);
     }
@@ -91,10 +92,8 @@ if ($op !== '') {
         $id = (int)$m[2];
         switch ($m[1]) {
             case 'add':
-                $added = cart::add($id) && catalogue::get_usable([$id]);
-                if (!$added) {
-                    cart::remove($id);
-                }
+                // A second click finds the module in the cart already, and that is fine.
+                $added = in_array($id, cart::item_ids(), true) || (catalogue::get_usable([$id]) && cart::add($id));
                 $message = get_string($added ? 'addedtocart' : 'cartfull', 'local_oercourses');
                 break;
             case 'remove':
@@ -122,6 +121,7 @@ if ($op !== '') {
         if (!$check['errors']) {
             $job = job_manager::create(cart::get(), $course, (bool)$disclaimer);
             cart::clear();
+            unset($SESSION->local_oercourses_coursedetails);
             redirect(
                 new moodle_url('/local/oercourses/job.php', ['id' => $job->id]),
                 get_string('jobqueued', 'local_oercourses'),
@@ -134,7 +134,7 @@ if ($op !== '') {
         // Post/redirect/get, keeping the search and the course details typed so far.
         $back = new moodle_url($url, array_filter($filters + ['page' => $page]));
         if (optional_param('detailsposted', 0, PARAM_BOOL)) {
-            $SESSION->local_oercourses_coursedetails = $course;
+            $SESSION->local_oercourses_coursedetails = $course + ['openedin' => $categoryid];
         }
         redirect($back, $message, null, notification::NOTIFY_INFO);
     }
@@ -142,6 +142,10 @@ if ($op !== '') {
 
 if (!$check && isset($SESSION->local_oercourses_coursedetails)) {
     $course = $SESSION->local_oercourses_coursedetails;
+    if (($course['openedin'] ?? 0) !== $categoryid) {
+        // Opened from another category since: the course goes there.
+        $course['categoryid'] = $categoryid;
+    }
 }
 
 echo $OUTPUT->header();

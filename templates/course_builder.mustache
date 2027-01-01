@@ -43,6 +43,8 @@
     }
 }}
 <div class="row g-4 local-oercourses-builder">
+    {{! The first button of a form is the one that Enter presses. Without this one, Enter in a name would remove a section. }}
+    <button type="submit" form="local-oercourses-cartform" name="op" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true">{{#str}} savecart, local_oercourses {{/str}}</button>
     <div class="col-lg-7">
         <section aria-labelledby="local-oercourses-search-heading">
             <h3 id="local-oercourses-search-heading" class="h5">{{#str}} searchmodules, local_oercourses {{/str}}</h3>
@@ -138,13 +140,10 @@
                                 <span class="badge text-bg-success">{{#str}} incart, local_oercourses {{/str}}</span>
                             {{/incart}}
                             {{^incart}}
-                            <form method="post" action="{{actionurl}}">
-                                <input type="hidden" name="sesskey" value="{{sesskey}}">
-                                <input type="hidden" name="op" value="add-{{id}}">
-                                <button type="submit" class="btn btn-sm btn-outline-primary">
-                                    {{#str}} addtocourse, local_oercourses {{/str}}<span class="visually-hidden">: {{title}}</span>
-                                </button>
-                            </form>
+                            {{! Belongs to the form of the cart, so that names typed there are not lost. }}
+                            <button type="submit" form="local-oercourses-cartform" name="op" value="add-{{id}}" class="btn btn-sm btn-outline-primary">
+                                {{#str}} addtocourse, local_oercourses {{/str}}<span class="visually-hidden">: {{title}}</span>
+                            </button>
                             {{/incart}}
                         </div>
                     </div>
@@ -156,7 +155,7 @@
     </div>
     <div class="col-lg-5">
         <section class="card local-oercourses-cart" aria-labelledby="local-oercourses-cart-heading">
-            <form method="post" action="{{actionurl}}" class="card-body">
+            <form method="post" action="{{actionurl}}" class="card-body" id="local-oercourses-cartform">
                 <input type="hidden" name="sesskey" value="{{sesskey}}">
                 <input type="hidden" name="detailsposted" value="1">
                 <h3 id="local-oercourses-cart-heading" class="h5 card-title">

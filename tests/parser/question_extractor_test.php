@@ -124,4 +124,23 @@ final class question_extractor_test extends \basic_testcase {
         $this->expectException(\moodle_exception::class);
         nbgrader_splitter::split('{"no": "cells"}');
     }
+
+    /**
+     * A forgotten end marker does not put the solution into the notebook of the students.
+     */
+    public function test_solution_without_end(): void {
+        $cell = fn(string $source): array =>
+            ['cell_type' => 'code', 'metadata' => (object)[], 'outputs' => [], 'source' => $source];
+        $json = json_encode(['metadata' => (object)[], 'nbformat' => 4, 'cells' => [
+            $cell("def mean(values):\n    ### BEGIN SOLUTION\n    return sum(values) / len(values)\n"),
+            $cell("assert mean([2]) == 2\n### BEGIN HIDDEN TESTS\nassert mean([4]) == 4"),
+            $cell("print('next task')"),
+        ]]);
+        $starter = nbgrader_splitter::split($json)['starter'];
+        $this->assertStringContainsString('def mean(values)', $starter);
+        $this->assertStringNotContainsString('sum(values)', $starter);
+        $this->assertStringContainsString('mean([2])', $starter);
+        $this->assertStringNotContainsString('mean([4])', $starter);
+        $this->assertStringContainsString('next task', $starter);
+    }
 }

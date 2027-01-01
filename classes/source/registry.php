@@ -96,8 +96,11 @@ final class registry {
         global $DB;
 
         $errors = [];
-        if (trim((string)($data->name ?? '')) === '') {
+        $name = helper::name((string)($data->name ?? ''));
+        if ($name === '') {
             $errors['name'] = get_string('required');
+        } else if (\core_text::strlen($name) > 255) {
+            $errors['name'] = get_string('maximumchars', '', 255);
         }
         $parsed = self::parse_repo_url((string)($data->repourl ?? ''));
         if ($parsed === null) {
@@ -198,7 +201,7 @@ final class registry {
         $actor = helper::actor();
 
         $record = (object)[
-            'name' => trim($data->name),
+            'name' => helper::name($data->name),
             'idnumber' => isset($data->idnumber) && $data->idnumber !== '' ? $data->idnumber : null,
             'repourl' => $parsed['url'],
             'repoowner' => $parsed['owner'],
@@ -264,7 +267,7 @@ final class registry {
 
         $record = (object)[
             'id' => $current->id,
-            'name' => trim($merged->name),
+            'name' => helper::name($merged->name),
             'repourl' => $parsed['url'],
             'repoowner' => $parsed['owner'],
             'reponame' => $parsed['repo'],
