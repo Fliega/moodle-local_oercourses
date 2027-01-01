@@ -288,4 +288,25 @@ final class registry_test extends \advanced_testcase {
         $this->getDataGenerator()->get_plugin_generator('local_oercourses')->create_source();
         $this->assertCount(0, \core\task\manager::get_adhoc_tasks(verify_source_license::class));
     }
+
+    /**
+     * A name with a comparison is stored and shown in full; one that is too long is refused.
+     */
+    public function test_name_of_a_source(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $data = (object)['name' => 'Is n<30 enough? A & B', 'repourl' => 'https://github.com/example-uni/kurs', 'branch' => 'main',
+            'subjecttags' => 'p<0.05, tests', 'description' => 'Reject if p<0.05'];
+        $source = registry::create($data);
+        $this->assertSame('Is n< 30 enough? A & B', $source->name);
+        $this->assertStringContainsString('0.05', $source->subjecttags);
+        $this->assertStringContainsString('0.05', $source->description);
+
+        $data->name = str_repeat('ü', 255);
+        $this->assertArrayNotHasKey('name', registry::validate($data, $source->id));
+        $data->name .= 'ü';
+        $this->assertArrayHasKey('name', registry::validate($data, $source->id));
+        $data->name = '<b></b>';
+        $this->assertArrayHasKey('name', registry::validate($data, $source->id));
+    }
 }

@@ -46,7 +46,8 @@ class source_form extends \moodleform {
         $mform->setType('id', PARAM_INT);
 
         $mform->addElement('text', 'name', get_string('sourcename', 'local_oercourses'), ['size' => 60, 'maxlength' => 255]);
-        $mform->setType('name', PARAM_TEXT);
+        // The registry cleans the name. PARAM_TEXT would cut it off at the sign of "p<0.05".
+        $mform->setType('name', PARAM_RAW_TRIMMED);
         $mform->addRule('name', null, 'required', null, 'client');
         $mform->addRule('name', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
 
@@ -72,11 +73,11 @@ class source_form extends \moodleform {
             get_string('subjecttags', 'local_oercourses'),
             ['size' => 60, 'maxlength' => 255]
         );
-        $mform->setType('subjecttags', PARAM_TEXT);
+        $mform->setType('subjecttags', PARAM_RAW_TRIMMED);
         $mform->addHelpButton('subjecttags', 'subjecttags', 'local_oercourses');
 
         $mform->addElement('textarea', 'description', get_string('description'), ['rows' => 3, 'cols' => 60]);
-        $mform->setType('description', PARAM_TEXT);
+        $mform->setType('description', PARAM_RAW_TRIMMED);
 
         $mform->addElement('advcheckbox', 'enabled', get_string('enabled', 'local_oercourses'));
         $mform->setDefault('enabled', 1);

@@ -80,4 +80,37 @@ final class helper_test extends \advanced_testcase {
         $this->setUser($user);
         $this->assertSame((int)$user->id, helper::actor());
     }
+
+    /**
+     * Names typed by people and what is kept of them.
+     *
+     * @return array
+     */
+    public static function name_provider(): array {
+        return [
+            'comparison' => ['Reject if p<0.05', 'Reject if p< 0.05'],
+            'two comparisons' => ['a<b and b<c', 'a< b and b< c'],
+            'ampersand' => [' Tom & Jerry ', 'Tom & Jerry'],
+            'tag' => ['<b>Ann</b>', 'Ann'],
+            'script' => ['Kurs <script>alert(1)</script>', 'Kurs alert(1)'],
+            'open tag' => ['Kurs <img src=x onerror=alert(1)', 'Kurs < img src=x onerror=alert(1)'],
+            'languages' => ['Statistik für Anfänger 你好', 'Statistik für Anfänger 你好'],
+            'empty' => ['  ', ''],
+        ];
+    }
+
+    /**
+     * Moodle cuts names off at a "<"; here the text behind it stays, and no tag does.
+     *
+     * @dataProvider name_provider
+     * @param string $typed What was typed
+     * @param string $expected What is kept
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('name_provider')]
+    public function test_name(string $typed, string $expected): void {
+        $this->assertSame($expected, helper::name($typed));
+        // Saving a name again changes nothing, and Moodle shows it in full.
+        $this->assertSame($expected, helper::name($expected));
+        $this->assertSame($expected, helper::plain(format_string($expected)));
+    }
 }

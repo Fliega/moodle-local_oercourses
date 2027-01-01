@@ -30,6 +30,12 @@ namespace local_oercourses\parser;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class notebook_parser {
+    /** @var int Most bytes of images put into the text of one notebook in place of their names. */
+    public const MAX_INLINED = 32 * 1024 * 1024;
+
+    /** @var int Bytes put into the text of the current notebook so far. */
+    private static int $inlined = 0;
+
     /** @var int Longest text output kept per cell, in characters. */
     public const MAX_OUTPUT = 20000;
 
@@ -49,6 +55,7 @@ class notebook_parser {
         if (!is_array($notebook) || !isset($notebook['cells']) || !is_array($notebook['cells'])) {
             throw new \moodle_exception('errornotebook', 'local_oercourses', '', s($filename));
         }
+        self::$inlined = 0;
         $document = new document('ipynb', self::title_from_filename($filename));
         $language = $notebook['metadata']['language_info']['name'] ?? $notebook['metadata']['kernelspec']['language'] ?? 'python';
         $document->language = preg_replace('/[^a-z0-9+#-]/', '', strtolower(self::text($language))) ?: 'python';
@@ -148,6 +155,11 @@ class notebook_parser {
             foreach (self::IMAGE_TYPES as $mime) {
                 if (isset($bundle[$mime]) && is_string($bundle[$mime])) {
                     $uri = 'data:' . $mime . ';base64,' . preg_replace('/\s+/', '', $bundle[$mime]);
+                    // One large image named thousands of times would use up the memory of the server.
+                    self::$inlined += substr_count($markdown, 'attachment:' . $name) * strlen($uri);
+                    if (self::$inlined > self::MAX_INLINED) {
+                        throw new \moodle_exception('errorunreadable', 'local_oercourses', '', s((string)$name));
+                    }
                     $markdown = str_replace('attachment:' . $name, $uri, $markdown);
                     break;
                 }

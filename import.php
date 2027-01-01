@@ -54,7 +54,8 @@ if (!custom_import::allowed($context)) {
     die();
 }
 
-$form = new import_form($url, ['disclaimer' => custom_import::needs_disclaimer()]);
+// As text: the form leaves the parameters of a moodle_url out, and the way back after a new login would lose them.
+$form = new import_form($url->out(false), ['disclaimer' => custom_import::needs_disclaimer()]);
 $form->set_data(['categoryid' => $categoryid]);
 $error = null;
 if ($form->is_cancelled()) {

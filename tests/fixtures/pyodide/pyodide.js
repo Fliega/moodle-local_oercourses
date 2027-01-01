@@ -14,7 +14,8 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Stand-in for Pyodide in Behat tests. Instead of running Python it reports what code in the frame can reach.
+ * Stand-in for Pyodide in Behat tests. Instead of running Python it reports what code in the frame can reach. Code with
+ * "while True" never ends.
  *
  * @copyright  2026 Fliega {@link http://fliega.com}
  * @author     Fliega
@@ -34,6 +35,12 @@ window.loadPyodide = async() => {
         setStderr: () => null,
         loadPackagesFromImports: async() => null,
         runPythonAsync: async(code) => {
+            if (code.includes('while True')) {
+                // An endless loop: nothing else runs in this frame any more.
+                for (;;) {
+                    attempt('page', () => null);
+                }
+            }
             if (code.includes('_oerc_figs')) {
                 return {toJs: () => [], destroy: () => null};
             }

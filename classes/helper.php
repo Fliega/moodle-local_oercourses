@@ -103,6 +103,18 @@ final class helper {
     }
 
     /**
+     * Cleans a name typed by a person, such as the name of a course, as Moodle does it for names.
+     *
+     * Moodle cuts a name off at a "<" that has no space behind it, so "p<0.05" gets one. Complete tags are left to Moodle.
+     *
+     * @param string $name Name
+     * @return string
+     */
+    public static function name(string $name): string {
+        return trim(clean_param(preg_replace('~<(?!\s|/?[a-z][^<>]*>)~i', '< ', $name), PARAM_TEXT));
+    }
+
+    /**
      * Plain text of a value that was escaped for HTML, for templates and messages that need it unescaped.
      *
      * @param string $html Escaped text, such as the result of format_string()

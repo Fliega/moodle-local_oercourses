@@ -112,6 +112,9 @@ const FRAME = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><sc
 let framePromise = null;
 let pythonLoaded = false;
 let lastRequest = 0;
+
+/** Functions that end the requests still waiting for the frame. */
+const waiting = new Set();
 let strings = null;
 
 /**
@@ -157,12 +160,21 @@ _oerc_figs
  * @param {string} code Python code
  * @param {string} baseUrl Pyodide folder
  * @param {Function} onLoaded Called when Python is ready and the code starts
- * @returns {Promise<object|null>} Message with the result, or null when Python could not be loaded
+ * @returns {Promise<object|null>} Message with the result, {stopped: true}, or null when Python could not be loaded
  */
-const execute = async(code, baseUrl, onLoaded) => {
-    const frame = await getFrame();
-    const id = ++lastRequest;
-    return new Promise((resolve) => {
+const execute = (code, baseUrl, onLoaded) => new Promise((resolve) => {
+    // From the first moment on, so that Stop also ends a request whose frame is not there yet.
+    let end = resolve;
+    const finish = (data) => {
+        waiting.delete(finish);
+        end(data);
+    };
+    waiting.add(finish);
+    getFrame().then((frame) => {
+        if (!waiting.has(finish)) {
+            return;
+        }
+        const id = ++lastRequest;
         const listener = (event) => {
             // The origin of the frame is opaque ("null"), so the sender is checked by its window.
             if (event.source !== frame.contentWindow || !event.data || event.data.id !== id) {
@@ -172,13 +184,29 @@ const execute = async(code, baseUrl, onLoaded) => {
                 onLoaded();
                 return;
             }
+            finish(event.data.type === 'result' ? event.data : null);
+        };
+        end = (data) => {
             window.removeEventListener('message', listener);
-            resolve(event.data.type === 'result' ? event.data : null);
+            resolve(data);
         };
         window.addEventListener('message', listener);
         // An opaque origin cannot be named as the target. The message holds nothing but the code to run.
         frame.contentWindow.postMessage({id, code, baseUrl, figurecode: FIGURES}, '*');
-    });
+        return;
+    }).catch(() => finish(null));
+});
+
+/**
+ * Removes the frame, which is the only way to end an endless loop or a load that never answers.
+ *
+ * All cells share it, so the cells that wait for their turn end too. The next run starts with a new frame.
+ */
+const stop = () => {
+    framePromise?.then((frame) => frame.remove()).catch(() => null);
+    framePromise = null;
+    pythonLoaded = false;
+    [...waiting].forEach((finish) => finish({stopped: true}));
 };
 
 /**
@@ -228,6 +256,7 @@ const showResult = (output, data) => {
 const run = async(cell, baseUrl) => {
     const pending = new Pending('local_oercourses/runner:run');
     const button = cell.querySelector('[data-action="run"]');
+    const stopButton = cell.querySelector('[data-action="stop"]');
     const output = cell.querySelector('.local-oercourses-liveoutput');
     const status = cell.querySelector('.local-oercourses-status');
     const source = cell.querySelector('textarea') ? cell.querySelector('textarea').value
@@ -235,6 +264,7 @@ const run = async(cell, baseUrl) => {
     // IPython plotting magics are not Python; figures are collected after each run anyway.
     const code = source.replace(MAGIC, '');
     button.disabled = true;
+    stopButton.hidden = false;
     output.replaceChildren();
     status.textContent = pythonLoaded ? strings.running : strings.loading;
     try {
@@ -245,6 +275,10 @@ const run = async(cell, baseUrl) => {
         if (!data) {
             throw new Error(strings.loadfailed);
         }
+        if (data.stopped) {
+            status.textContent = strings.stopped;
+            return;
+        }
         showResult(output, data);
         status.textContent = data.failed ? strings.failed : strings.done;
     } catch (error) {
@@ -252,6 +286,10 @@ const run = async(cell, baseUrl) => {
         Notification.exception(error);
     } finally {
         button.disabled = false;
+        if (document.activeElement === stopButton) {
+            button.focus();
+        }
+        stopButton.hidden = true;
         pending.resolve();
     }
 };
@@ -316,6 +354,12 @@ const enhance = (cell, baseUrl, colabUrl) => {
     runButton.className = 'btn btn-sm btn-primary';
     runButton.dataset.action = 'run';
     runButton.textContent = strings.run;
+    const stopButton = document.createElement('button');
+    stopButton.type = 'button';
+    stopButton.className = 'btn btn-sm btn-outline-danger';
+    stopButton.dataset.action = 'stop';
+    stopButton.textContent = strings.stop;
+    stopButton.hidden = true;
     const editButton = document.createElement('button');
     editButton.type = 'button';
     editButton.className = 'btn btn-sm btn-secondary';
@@ -325,13 +369,14 @@ const enhance = (cell, baseUrl, colabUrl) => {
     const status = document.createElement('span');
     status.className = 'small text-body-secondary local-oercourses-status';
     status.setAttribute('role', 'status');
-    bar.append(runButton, editButton, status);
+    bar.append(runButton, stopButton, editButton, status);
     cell.prepend(bar);
     const output = document.createElement('div');
     output.className = 'local-oercourses-liveoutput';
     output.setAttribute('aria-live', 'polite');
     cell.appendChild(output);
     runButton.addEventListener('click', () => run(cell, baseUrl));
+    stopButton.addEventListener('click', stop);
     editButton.addEventListener('click', () => toggleEdit(cell));
 };
 
@@ -346,10 +391,11 @@ export const init = async(baseUrl) => {
         return;
     }
     const keys = ['runnerrun', 'runneredit', 'runnerreset', 'runnerloading', 'runnerrunning', 'runnerdone', 'runnerfailed',
-        'runnerloadfailed', 'runnerunsupported', 'openincolab', 'runnereditlabel', 'imageoutput'];
+        'runnerloadfailed', 'runnerunsupported', 'openincolab', 'runnereditlabel', 'imageoutput',
+        'runnerstop', 'runnerstopped'];
     const values = await getStrings(keys.map((key) => ({key, component: 'local_oercourses'})));
     const names = ['run', 'edit', 'reset', 'loading', 'running', 'done', 'failed', 'loadfailed', 'unsupported', 'colab',
-        'editlabel', 'figure'];
+        'editlabel', 'figure', 'stop', 'stopped'];
     strings = Object.fromEntries(names.map((name, i) => [name, values[i]]));
     const colab = document.querySelector('.local-oercourses-notebooklinks a[href^="https://colab.research.google.com/"]');
     cells.forEach((cell) => enhance(cell, baseUrl, colab ? colab.href : ''));

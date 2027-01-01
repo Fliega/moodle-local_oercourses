@@ -28,7 +28,7 @@ require_once($CFG->libdir . '/filelib.php');
  *
  * Only api.github.com and raw.githubusercontent.com are contacted, through Moodle's curl wrapper so the site's
  * blocked hosts and ports, proxy settings and the curl security helper apply. Owner and repository names are
- * validated before they reach a URL, responses are size-limited and redirects are capped.
+ * validated before they reach a URL, certificates are checked, responses are size-limited and redirects are capped.
  *
  * @package    local_oercourses
  * @copyright  2026 Fliega {@link http://fliega.com}
@@ -56,6 +56,9 @@ class github_client {
 
     /** @var int Seconds without requests after repeated failures, so a hanging server cannot hold up cron. */
     public const PAUSE = 60;
+
+    /** @var int Redirects followed for one request. */
+    public const MAX_REDIRECTS = 3;
 
     /** @var int Requests in a row that got no answer, in this process. */
     private static int $failures = 0;
@@ -159,8 +162,12 @@ class github_client {
     public function fetch_tree(string $owner, string $repo, string $sha): array {
         self::require_sha($sha);
         $data = $this->get_json($owner, $repo, 'git/trees/' . $sha, ['recursive' => 1], self::MAX_TREE);
+        if (!is_array($data['tree'] ?? null)) {
+            // An empty list would remove all modules from the index and report all files as deleted.
+            throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'no list of files');
+        }
         $files = [];
-        foreach (($data['tree'] ?? []) as $entry) {
+        foreach ($data['tree'] as $entry) {
             if (($entry['type'] ?? '') !== 'blob' || !is_string($entry['path'] ?? null) || !is_string($entry['sha'] ?? null)) {
                 continue;
             }
@@ -354,7 +361,8 @@ class github_client {
         }
         try {
             [$body, $code] = $this->send($url, $headers, $maxbytes);
-            if ($code >= 500) {
+            // The server for files answers 429 to many requests in a short time. A few minutes later it works again.
+            if ($code >= 500 || ($code === 429 && str_starts_with($url, self::RAW))) {
                 throw new outage_exception('HTTP ' . $code);
             }
         } catch (outage_exception $e) {
@@ -386,7 +394,9 @@ class github_client {
     }
 
     /**
-     * Sends a GET request through Moodle's curl wrapper with timeouts, a size limit and HTTPS only.
+     * Sends a GET request and follows redirects, as GitHub sends them for repositories that got a new name.
+     *
+     * The curl class of Moodle would follow them to any host, also without encryption, and send the token along.
      *
      * @param string $url Absolute URL on an allowed host
      * @param array $headers Request headers
@@ -395,26 +405,47 @@ class github_client {
      * @throws \moodle_exception
      */
     protected function send(string $url, array $headers, int $maxbytes): array {
-        $host = parse_url($url, PHP_URL_HOST);
-        if (!in_array($host, self::HOSTS, true)) {
-            throw new \coding_exception('Host not allowed: ' . $host);
+        if (!self::is_allowed($url)) {
+            throw new \coding_exception('Address not allowed: ' . $url);
         }
-        // Clamp so a misconfigured value can neither hang cron nor fail every request.
-        $timeout = min(120, max(5, (int)get_config('local_oercourses', 'requesttimeout')));
+        for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
+            [$body, $code, $next] = $this->transfer($url, $headers, $maxbytes);
+            if (!in_array($code, [301, 302, 303, 307, 308], true)) {
+                return [$body, $code];
+            }
+            if (!self::is_allowed($next)) {
+                break;
+            }
+            $url = $next;
+        }
+        throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'HTTP ' . $code);
+    }
+
+    /**
+     * Whether a request may go to an address: https and one of the hosts of GitHub.
+     *
+     * @param string $url Address
+     * @return bool
+     */
+    public static function is_allowed(string $url): bool {
+        $parts = parse_url($url);
+        return is_array($parts) && ($parts['scheme'] ?? '') === 'https' && in_array($parts['host'] ?? '', self::HOSTS, true)
+            && !isset($parts['port']) && !isset($parts['user']);
+    }
+
+    /**
+     * Sends one GET request through Moodle's curl wrapper with timeouts and a size limit.
+     *
+     * @param string $url Address
+     * @param array $headers Request headers
+     * @param int $maxbytes Largest response accepted
+     * @return array{0: string, 1: int, 2: string} Body, HTTP status and the address of a redirect
+     * @throws \moodle_exception
+     */
+    protected function transfer(string $url, array $headers, int $maxbytes): array {
         $curl = new \curl();
         $curl->setHeader($headers);
-        $guard = self::size_guard($maxbytes);
-        $body = $curl->get($url, [], [
-            'CURLOPT_TIMEOUT' => $timeout,
-            'CURLOPT_CONNECTTIMEOUT' => min(10, $timeout),
-            'CURLOPT_FOLLOWLOCATION' => true,
-            'CURLOPT_MAXREDIRS' => 3,
-            'CURLOPT_PROTOCOLS' => CURLPROTO_HTTPS,
-            'CURLOPT_REDIR_PROTOCOLS' => CURLPROTO_HTTPS,
-            'CURLOPT_MAXFILESIZE' => $maxbytes,
-            'CURLOPT_NOPROGRESS' => false,
-            'CURLOPT_PROGRESSFUNCTION' => $guard,
-        ]);
+        $body = $curl->get($url, [], $this->options($maxbytes));
         if (in_array($curl->get_errno(), [CURLE_ABORTED_BY_CALLBACK, CURLE_FILESIZE_EXCEEDED], true)) {
             throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'response too large');
         }
@@ -425,7 +456,30 @@ class github_client {
             throw new \moodle_exception('errorupstream', 'local_oercourses', '', 'response too large');
         }
         $info = $curl->get_info();
-        return [$body, (int)($info['http_code'] ?? 0)];
+        return [$body, (int)($info['http_code'] ?? 0), (string)($info['redirect_url'] ?? '')];
+    }
+
+    /**
+     * Options of curl for each request.
+     *
+     * @param int $maxbytes Largest response accepted
+     * @return array
+     */
+    protected function options(int $maxbytes): array {
+        // Clamp so a misconfigured value can neither hang cron nor fail every request.
+        $timeout = min(120, max(5, (int)get_config('local_oercourses', 'requesttimeout')));
+        return [
+            'CURLOPT_TIMEOUT' => $timeout,
+            'CURLOPT_CONNECTTIMEOUT' => min(10, $timeout),
+            // Moodle would follow a redirect to any host.
+            'CURLOPT_FOLLOWLOCATION' => false,
+            // Moodle does not check certificates by default. Without it, somebody in between gets the token and sets the licence.
+            'CURLOPT_SSL_VERIFYPEER' => true,
+            'CURLOPT_SSL_VERIFYHOST' => 2,
+            'CURLOPT_MAXFILESIZE' => $maxbytes,
+            'CURLOPT_NOPROGRESS' => false,
+            'CURLOPT_PROGRESSFUNCTION' => self::size_guard($maxbytes),
+        ];
     }
 
     /**

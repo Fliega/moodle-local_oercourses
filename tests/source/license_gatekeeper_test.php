@@ -206,4 +206,24 @@ final class license_gatekeeper_test extends \basic_testcase {
             license_gatekeeper::permissions($spdx)
         );
     }
+
+    /**
+     * Licence files that are not UTF-8 are recognised, for example because of a name in the copyright line.
+     */
+    public function test_text_in_another_encoding(): void {
+        $text = "MIT License\n\nCopyright (c) 2019 J\xF6rg M\xFCller\n\nPermission is hereby granted, free of charge, to any "
+            . "person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in "
+            . 'the Software without restriction';
+        $this->assertSame('MIT', license_gatekeeper::detect_from_text($text));
+        $this->assertNull(license_gatekeeper::detect_from_text("\xFF\xFE\x00\x80"));
+    }
+
+    /**
+     * An identifier that does not fit into the registry is no identifier.
+     */
+    public function test_citation_with_long_identifier(): void {
+        $this->assertNull(license_gatekeeper::detect_from_citation('license: ' . str_repeat('A', 65)));
+        $this->assertNull(license_gatekeeper::detect_from_citation("license:\n  - " . str_repeat('A', 65)));
+        $this->assertSame('MIT', license_gatekeeper::detect_from_citation("license:\n- MIT\n"));
+    }
 }

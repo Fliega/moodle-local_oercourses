@@ -277,7 +277,8 @@ final class license_gatekeeper {
      * @return string|null SPDX identifier, or null when not recognised
      */
     public static function detect_from_text(string $text): ?string {
-        $text = preg_replace('/\s+/u', ' ', $text);
+        // Older licence files are not always UTF-8, for example with a name such as "Müller" in the copyright line.
+        $text = preg_replace('/\s+/u', ' ', fix_utf8($text));
         $head = substr($text, 0, 4000);
 
         $ccpatterns = [
@@ -337,10 +338,10 @@ final class license_gatekeeper {
      * @return string|null SPDX identifier, or null when absent
      */
     public static function detect_from_citation(string $cff): ?string {
-        if (preg_match('/^license:[ \t]*["\']?([A-Za-z0-9.+-]+)["\']?[ \t]*$/m', $cff, $matches)) {
+        if (preg_match('/^license:[ \t]*["\']?([A-Za-z0-9.+-]{1,64})["\']?[ \t]*$/m', $cff, $matches)) {
             return $matches[1];
         }
-        if (preg_match('/^license:[ \t]*\r?\n[ \t]+-[ \t]*["\']?([A-Za-z0-9.+-]+)/m', $cff, $matches)) {
+        if (preg_match('/^license:[ \t]*\r?\n[ \t]*-[ \t]*["\']?([A-Za-z0-9.+-]{1,64})["\']?[ \t]*$/m', $cff, $matches)) {
             return $matches[1];
         }
         return null;

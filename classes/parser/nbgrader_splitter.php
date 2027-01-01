@@ -61,8 +61,9 @@ class nbgrader_splitter {
         foreach ($starter->cells as $cell) {
             $source = notebook_parser::text(is_array($cell->source ?? null) ? $cell->source : ($cell->source ?? ''));
             $original = $source;
+            // A marker without its end hides the rest of the cell: too little in the starter is better than the solution.
             $source = preg_replace(
-                '/^([ \t]*)#{2,3}\s*BEGIN SOLUTION.*?^[ \t]*#{2,3}\s*END SOLUTION[^\n]*\n?/ms',
+                '/^([ \t]*)#{2,3}\s*BEGIN SOLUTION.*?(?:^[ \t]*#{2,3}\s*END SOLUTION[^\n]*\n?|\z)/ms',
                 '$1' . str_replace("\n", "\n\$1", self::PLACEHOLDER) . "\n",
                 $source,
                 -1,
@@ -70,7 +71,7 @@ class nbgrader_splitter {
             );
             $tasks += $count;
             $source = preg_replace(
-                '/^[ \t]*#{2,3}\s*BEGIN HIDDEN TESTS.*?^[ \t]*#{2,3}\s*END HIDDEN TESTS[^\n]*\n?/ms',
+                '/^[ \t]*#{2,3}\s*BEGIN HIDDEN TESTS.*?(?:^[ \t]*#{2,3}\s*END HIDDEN TESTS[^\n]*\n?|\z)/ms',
                 '',
                 $source
             );

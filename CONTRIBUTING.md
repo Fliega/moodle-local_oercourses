@@ -33,6 +33,13 @@ vendor/bin/phpunit --testsuite local_oercourses_testsuite
 php admin/tool/behat/cli/run.php --tags=@local_oercourses
 ```
 
+The tests of the JavaScript need only Node 22.15 or newer, no Moodle and no other package. From the folder of the plugin, in a clone
+of the repository:
+
+```bash
+node --test 'tests/js/*.test.mjs'
+```
+
 The cases for a test by hand are in the [test plan](docs/TEST_PLAN.md). A change of what people see or do changes its case too.
 
 ## License

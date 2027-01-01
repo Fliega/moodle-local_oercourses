@@ -503,7 +503,7 @@ class course_assembler {
     /**
      * Replaces module placeholders in the generated chapters with the real module URLs.
      *
-     * Links to modules that were not built fall back to the course page.
+     * Links to modules that were not built lead nowhere (#).
      *
      * @param array $built Built modules keyed by module key
      * @param array $placeholders Module key => placeholder

@@ -200,6 +200,10 @@ class asset_localizer {
                     return $this->fallback($src);
                 }
                 $filename = clean_filename(basename($path));
+                if (in_array($filename, $this->stored, true)) {
+                    // Another folder has an image of the same name, for example week1/plot.png and week2/plot.png.
+                    $filename = substr(sha1($path), 0, 12) . '-' . $filename;
+                }
                 if (!self::is_image($filename, $content)) {
                     return $this->refuse($src, $path);
                 }
